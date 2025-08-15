@@ -60,10 +60,10 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
     queryKey: ['/api/memes/random', currentMemeKey],
     queryFn: async () => {
       const excludeIds = reactedMemes.join(',');
-      const url = excludeIds 
+      const url = excludeIds
         ? `/api/memes/random?excludeIds=${excludeIds}`
         : '/api/memes/random';
-      
+
       const response = await fetch(url);
       if (!response.ok) {
         if (response.status === 404) {
@@ -141,7 +141,7 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
       alert("Please enter a valid age between 18 and 100");
       return;
     }
-    
+
     createUserMutation.mutate({
       name: profileData.name,
       age,
@@ -154,12 +154,6 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
     reactionMutation.mutate({ memeId: currentMeme.id, isLike });
   };
 
-  const handleStartChat = () => {
-    setShowMatch(false);
-    if (currentMatch) {
-      setLocation(`/chat/${currentMatch.id}`);
-    }
-  };
 
   // Show profile setup if no user
   if (!currentUser) {
@@ -214,8 +208,8 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
                     data-testid="input-bio"
                   />
                 </div>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   className="w-full"
                   disabled={createUserMutation.isPending}
                   data-testid="button-create-profile"
@@ -269,7 +263,7 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
             <h1 className="text-xl font-bold">MemeDate</h1>
           </div>
           <div className="flex space-x-3">
-            <button 
+            <button
               className="text-white hover:text-accent transition-colors"
               onClick={() => setLocation("/matches")}
               data-testid="header-matches"
@@ -292,7 +286,6 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
         isOpen={showMatch}
         match={currentMatch}
         partner={matchedPartner}
-        onStartChat={handleStartChat}
         onClose={() => setShowMatch(false)}
       />
 

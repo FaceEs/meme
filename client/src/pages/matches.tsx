@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BottomNav } from "@/components/bottom-nav";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Heart, MessageCircle, Clock } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { MatchFinder } from "@/components/match-finder";
+import { useWebSocket } from "@/hooks/use-websocket";
 import type { User, Match, Meme } from "@shared/schema";
 
 interface MatchesProps {
@@ -20,6 +21,15 @@ interface MatchWithDetails extends Match {
 export default function Matches({ currentUser }: MatchesProps) {
   const [, setLocation] = useLocation();
   const [showMatchFinder, setShowMatchFinder] = useState(false);
+  const { lastMessage } = useWebSocket(currentUser?.id);
+
+  // Listen for match found notifications
+  useEffect(() => {
+    if (lastMessage?.type === 'match_found') {
+      // Redirect to chat immediately
+      setLocation(`/chat/${lastMessage.match.id}`);
+    }
+  }, [lastMessage, setLocation]);
 
   // Fetch user matches
   const { data: matches, isLoading } = useQuery<Match[]>({
@@ -127,16 +137,36 @@ export default function Matches({ currentUser }: MatchesProps) {
       </header>
 
       <main className="pb-20 p-4">
+        <div className="mb-6">
+          <Card className="shadow-lg">
+            <CardContent className="p-6 text-center">
+              <h2 className="text-xl font-semibold mb-4">Найти пару</h2>
+              <p className="text-gray-600 mb-4">
+                Найдите кого-то кто сейчас онлайн и тоже ищет пару!
+              </p>
+              <Button 
+                onClick={() => setShowMatchFinder(true)}
+                size="lg"
+                className="w-full bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90"
+                data-testid="button-find-match"
+              >
+                <Heart className="w-5 h-5 mr-2" />
+                Найти пару
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+
         {!matches || matches.length === 0 ? (
-          <div className="text-center py-16">
+          <div className="text-center py-8">
             <div className="text-6xl mb-4">💔</div>
-            <h2 className="text-xl font-semibold text-gray-700 mb-2">No matches yet</h2>
+            <h2 className="text-xl font-semibold text-gray-700 mb-2">Пока нет матчей</h2>
             <p className="text-gray-600 mb-6">
-              Keep swiping to find someone who shares your sense of humor!
+              Нажмите "Найти пару" выше, чтобы найти кого-то онлайн!
             </p>
             <Link href="/">
-              <Button className="bg-primary hover:bg-primary/90" data-testid="button-back-to-memes">
-                Back to Memes 🔥
+              <Button variant="outline" data-testid="button-back-to-memes">
+                К мемам 🔥
               </Button>
             </Link>
           </div>

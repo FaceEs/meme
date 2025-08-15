@@ -81,58 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update meme stats
       await storage.updateMemeStats(reactionData.memeId, reactionData.isLike);
       
-      // Check for potential match
-      let match = null;
-      const potentialMatch = await storage.findPotentialMatch(
-        reactionData.userId, 
-        reactionData.memeId, 
-        reactionData.isLike
-      );
-      
-      if (potentialMatch) {
-        match = await storage.createMatch({
-          user1Id: reactionData.userId,
-          user2Id: potentialMatch.id,
-          status: "active"
-        });
-        
-        // Create chat session
-        const chatSession = await storage.createChatSession(match.id);
-        
-        // Notify both users via WebSocket if connected
-        const user1Socket = clients.get(reactionData.userId);
-        const user2Socket = clients.get(potentialMatch.id);
-        
-        const matchData = {
-          type: 'match',
-          match,
-          chatSessionId: chatSession.id,
-          partner: reactionData.userId === match.user1Id ? potentialMatch : 
-                   await storage.getUserById(match.user1Id)
-        };
-        
-        if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
-          user1Socket.send(JSON.stringify(matchData));
-        }
-        if (user2Socket && user2Socket.readyState === WebSocket.OPEN) {
-          user2Socket.send(JSON.stringify(matchData));
-        }
-        
-        // Auto-end chat session after 10 minutes
-        setTimeout(async () => {
-          await storage.endChatSession(chatSession.id);
-          
-          const endData = { type: 'chatEnded', chatSessionId: chatSession.id };
-          if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
-            user1Socket.send(JSON.stringify(endData));
-          }
-          if (user2Socket && user2Socket.readyState === WebSocket.OPEN) {
-            user2Socket.send(JSON.stringify(endData));
-          }
-        }, 10 * 60 * 1000); // 10 minutes
-      }
-      
-      res.json({ reaction, match });
+      res.json({ reaction });
     } catch (error) {
       res.status(400).json({ error: "Invalid reaction data" });
     }
@@ -175,19 +124,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Pick a random user
       const randomUser = otherUsers[Math.floor(Math.random() * otherUsers.length)];
       
-      // Create a pending match with 30-second expiry
-      const expiresAt = new Date(Date.now() + 30 * 1000); // 30 seconds from now
-      
+      // Create active match immediately
       const match = await storage.createMatch({
         user1Id: userId,
         user2Id: randomUser.id,
-        user1Accepted: false,
-        user2Accepted: false,
-        expiresAt: expiresAt,
-        status: "pending"
+        status: "active"
       });
 
-      res.json({ match, partner: randomUser });
+      // Create chat session
+      const chatSession = await storage.createChatSession(match.id);
+      
+      // Notify both users via WebSocket if connected
+      const user1Socket = clients.get(userId);
+      const user2Socket = clients.get(randomUser.id);
+      
+      const matchData = {
+        type: 'match_found',
+        match,
+        chatSessionId: chatSession.id,
+        partner: randomUser
+      };
+      
+      if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
+        user1Socket.send(JSON.stringify(matchData));
+      }
+      if (user2Socket && user2Socket.readyState === WebSocket.OPEN) {
+        user2Socket.send(JSON.stringify({
+          ...matchData,
+          partner: await storage.getUserById(userId)
+        }));
+      }
+      
+      // Auto-end chat session after 10 minutes
+      setTimeout(async () => {
+        await storage.endChatSession(chatSession.id);
+        
+        const endData = { type: 'chatEnded', chatSessionId: chatSession.id };
+        if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
+          user1Socket.send(JSON.stringify(endData));
+        }
+        if (user2Socket && user2Socket.readyState === WebSocket.OPEN) {
+          user2Socket.send(JSON.stringify(endData));
+        }
+      }, 10 * 60 * 1000); // 10 minutes
+
+      res.json({ success: true, match, partner: randomUser, chatSessionId: chatSession.id });
     } catch (error) {
       console.error('Match search error:', error);
       res.status(500).json({ error: "Search failed" });
