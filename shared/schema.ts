@@ -14,7 +14,8 @@ export const users = pgTable("users", {
 
 export const memes = pgTable("memes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  imageUrl: text("image_url").notNull(),
+  imageUrl: text("image_url"),
+  videoUrl: text("video_url"),
   caption: text("caption").notNull(),
   likes: integer("likes").default(0),
   dislikes: integer("dislikes").default(0),
@@ -33,8 +34,10 @@ export const matches = pgTable("matches", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   user1Id: varchar("user1_id").references(() => users.id).notNull(),
   user2Id: varchar("user2_id").references(() => users.id).notNull(),
-  memeId: varchar("meme_id").references(() => memes.id).notNull(),
-  status: text("status").default("active"), // active, accepted, rejected
+  status: text("status").default("pending"), // pending, accepted, declined, expired
+  user1Accepted: boolean("user1_accepted").default(false),
+  user2Accepted: boolean("user2_accepted").default(false),
+  expiresAt: timestamp("expires_at"), // 30 seconds to accept
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -44,6 +47,7 @@ export const chatSessions = pgTable("chat_sessions", {
   startTime: timestamp("start_time").defaultNow(),
   endTime: timestamp("end_time"),
   isActive: boolean("is_active").default(true),
+  duration: integer("duration").default(300), // 5 minutes in seconds
 });
 
 export const messages = pgTable("messages", {

@@ -374,6 +374,58 @@ export class MemStorage implements IStorage {
     return undefined;
   }
 
+  async acceptMatch(matchId: string, userId: string): Promise<any> {
+    const match = this.matches.get(matchId);
+    if (!match) {
+      throw new Error('Match not found');
+    }
+
+    // Check if match expired
+    if (match.expiresAt && new Date() > new Date(match.expiresAt)) {
+      match.status = 'expired';
+      return { success: false, error: 'Match expired' };
+    }
+
+    // Update user acceptance
+    if (match.user1Id === userId) {
+      match.user1Accepted = true;
+    } else if (match.user2Id === userId) {
+      match.user2Accepted = true;
+    }
+
+    // Check if both accepted
+    if (match.user1Accepted && match.user2Accepted) {
+      match.status = 'accepted';
+      
+      // Create chat session
+      const chatSessionId = randomUUID();
+      const chatSession = {
+        id: chatSessionId,
+        matchId: matchId,
+        startTime: new Date(),
+        endTime: null,
+        isActive: true,
+        duration: 300 // 5 minutes
+      };
+      this.chatSessions.set(chatSessionId, chatSession);
+
+      return { success: true, chatStarted: true, chatSessionId };
+    }
+
+    return { success: true, chatStarted: false };
+  }
+
+  async declineMatch(matchId: string): Promise<void> {
+    const match = this.matches.get(matchId);
+    if (match) {
+      match.status = 'declined';
+    }
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+
   // Chat Sessions
   async createChatSession(matchId: string): Promise<ChatSession> {
     const id = randomUUID();

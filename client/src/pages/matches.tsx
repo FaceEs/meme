@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BottomNav } from "@/components/bottom-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Heart, MessageCircle, Clock } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { MatchFinder } from "@/components/match-finder";
 import type { User, Match, Meme } from "@shared/schema";
 
 interface MatchesProps {
@@ -17,12 +19,45 @@ interface MatchWithDetails extends Match {
 
 export default function Matches({ currentUser }: MatchesProps) {
   const [, setLocation] = useLocation();
+  const [showMatchFinder, setShowMatchFinder] = useState(false);
 
   // Fetch user matches
   const { data: matches, isLoading } = useQuery<Match[]>({
     queryKey: ['/api/users', currentUser?.id, 'matches'],
     enabled: !!currentUser,
   });
+
+  const handleMatchFound = (match: Match, partner: User) => {
+    // Navigate to chat when both users accept
+    setLocation(`/chat/${match.id}`);
+  };
+
+  if (showMatchFinder) {
+    return (
+      <div className="max-w-md mx-auto bg-white min-h-screen">
+        <header className="bg-gradient-to-r from-primary to-accent p-4 text-white">
+          <div className="flex items-center justify-between">
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => setShowMatchFinder(false)}
+              className="text-white hover:bg-white/20"
+              data-testid="button-back-to-matches"
+            >
+              ← Назад
+            </Button>
+            <h1 className="text-xl font-bold">Поиск матча</h1>
+            <div></div>
+          </div>
+        </header>
+        <MatchFinder 
+          currentUser={currentUser} 
+          onMatchFound={handleMatchFound}
+        />
+        <BottomNav />
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (
@@ -35,9 +70,9 @@ export default function Matches({ currentUser }: MatchesProps) {
         </header>
         <main className="p-4 flex items-center justify-center h-96">
           <div className="text-center">
-            <p className="text-gray-600">Please create a profile first!</p>
+            <p className="text-gray-600">Войдите чтобы найти матчи!</p>
             <Button onClick={() => setLocation("/")} className="mt-4">
-              Go to Home
+              На главную
             </Button>
           </div>
         </main>
@@ -58,7 +93,7 @@ export default function Matches({ currentUser }: MatchesProps) {
         <main className="pb-20 flex items-center justify-center h-96">
           <div className="text-center">
             <div className="animate-pulse-fast text-4xl mb-4">💕</div>
-            <p className="text-gray-600">Loading your matches...</p>
+            <p className="text-gray-600">Загрузка матчей...</p>
           </div>
         </main>
         <BottomNav />

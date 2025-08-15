@@ -155,6 +155,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
+  // New match search endpoint
+  app.post("/api/matches/search", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "User ID required" });
+      }
+
+      // Find a random online user (for testing, all users are "online")
+      const allUsers = await storage.getAllUsers();
+      const otherUsers = allUsers.filter(u => u.id !== userId);
+      
+      if (otherUsers.length === 0) {
+        return res.json({ match: null, partner: null, message: "Никого не найдено" });
+      }
+
+      // Pick a random user
+      const randomUser = otherUsers[Math.floor(Math.random() * otherUsers.length)];
+      
+      // Create a pending match with 30-second expiry
+      const expiresAt = new Date(Date.now() + 30 * 1000); // 30 seconds from now
+      
+      const match = await storage.createMatch({
+        user1Id: userId,
+        user2Id: randomUser.id,
+        user1Accepted: false,
+        user2Accepted: false,
+        expiresAt: expiresAt,
+        status: "pending"
+      });
+
+      res.json({ match, partner: randomUser });
+    } catch (error) {
+      console.error('Match search error:', error);
+      res.status(500).json({ error: "Search failed" });
+    }
+  });
+
+  app.post("/api/matches/:id/accept", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      const matchId = req.params.id;
+      
+      const result = await storage.acceptMatch(matchId, userId);
+      res.json(result);
+    } catch (error) {
+      console.error('Match accept error:', error);
+      res.status(500).json({ error: "Accept failed" });
+    }
+  });
+
+  app.post("/api/matches/:id/decline", async (req, res) => {
+    try {
+      const matchId = req.params.id;
+      await storage.declineMatch(matchId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Match decline error:', error);
+      res.status(500).json({ error: "Decline failed" });
+    }
+  });
+
   // Chat routes
   app.get("/api/matches/:matchId/chat", async (req, res) => {
     const chatSession = await storage.getChatSession(req.params.matchId);

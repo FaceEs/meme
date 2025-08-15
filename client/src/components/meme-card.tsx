@@ -28,13 +28,52 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
       </div>
 
       <div className="relative bg-white rounded-2xl shadow-xl overflow-hidden mb-6">
-        <div className="aspect-square">
-          <img 
-            src={meme.imageUrl} 
-            alt="Meme content" 
-            className="w-full h-full object-cover"
-            data-testid="meme-image"
-          />
+        <div className="aspect-square relative">
+          {/* Media content */}
+          {meme.videoUrl ? (
+            <video 
+              src={meme.videoUrl} 
+              className="w-full h-full object-cover"
+              controls
+              data-testid="meme-video"
+            />
+          ) : meme.imageUrl ? (
+            <img 
+              src={meme.imageUrl} 
+              alt="Meme content" 
+              className="w-full h-full object-cover"
+              data-testid="meme-image"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-gray-200">
+              <span className="text-gray-500">Нет медиа</span>
+            </div>
+          )}
+
+          {/* Overlay reaction buttons */}
+          <div className="absolute inset-0 flex">
+            {/* Left side - Dislike */}
+            <div 
+              className="flex-1 flex items-center justify-center cursor-pointer opacity-0 hover:opacity-100 transition-opacity bg-gradient-to-r from-red-500/20 to-transparent"
+              onClick={() => handleReaction(false)}
+              data-testid="button-dislike-overlay"
+            >
+              <div className="bg-red-500 rounded-full p-4 transform hover:scale-110 transition-transform">
+                <X className="h-8 w-8 text-white" />
+              </div>
+            </div>
+            
+            {/* Right side - Like */}
+            <div 
+              className="flex-1 flex items-center justify-center cursor-pointer opacity-0 hover:opacity-100 transition-opacity bg-gradient-to-l from-green-500/20 to-transparent"
+              onClick={() => handleReaction(true)}
+              data-testid="button-like-overlay"
+            >
+              <div className="bg-green-500 rounded-full p-4 transform hover:scale-110 transition-transform">
+                <Heart className="h-8 w-8 text-white fill-white" />
+              </div>
+            </div>
+          </div>
         </div>
         
         <div className="p-4 bg-white">
@@ -45,7 +84,7 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
 
         {/* Reaction Overlay */}
         {showReaction !== null && (
-          <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center z-20">
             <div className="text-6xl animate-bounce-slow">
               {showReaction ? "❤️" : "👎"}
             </div>
@@ -68,27 +107,7 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
       {/* Debug info */}
       <div className="text-center mb-4">
         <p className="text-xs text-gray-400">ID: {meme.id.slice(0, 8)}</p>
-        <p className="text-xs text-gray-500">💡 Лайкните мем, который уже лайкали тестовые пользователи для матча!</p>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex justify-center space-x-6">
-        <button 
-          className="w-16 h-16 bg-gray-300 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-400 transition-all shadow-lg disabled:opacity-50"
-          onClick={() => handleReaction(false)}
-          disabled={isLoading || showReaction !== null}
-          data-testid="button-dislike"
-        >
-          <X size={24} />
-        </button>
-        <button 
-          className="w-16 h-16 bg-primary rounded-full flex items-center justify-center text-white hover:bg-opacity-90 transition-all shadow-lg disabled:opacity-50"
-          onClick={() => handleReaction(true)}
-          disabled={isLoading || showReaction !== null}
-          data-testid="button-like"
-        >
-          <Heart size={24} />
-        </button>
+        <p className="text-xs text-gray-500">💡 Тапните на картинку чтобы лайкнуть или дизлайкнуть!</p>
       </div>
     </div>
   );
