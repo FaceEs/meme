@@ -22,7 +22,45 @@ export default function Profile({ currentUser, setCurrentUser }: ProfileProps) {
     name: currentUser?.name || "",
     age: currentUser?.age.toString() || "",
     bio: currentUser?.bio || "",
+    gender: currentUser?.gender || "",
+    searchGoals: currentUser?.searchGoals ? JSON.parse(currentUser.searchGoals) : [],
+    searchGender: currentUser?.searchGender || "any",
+    searchAgeMin: currentUser?.searchAgeMin?.toString() || "18",
+    searchAgeMax: currentUser?.searchAgeMax?.toString() || "99",
+    searchDistanceKm: currentUser?.searchDistanceKm?.toString() || "50",
   });
+
+  // Request geolocation on component mount and every minute
+  useEffect(() => {
+    const updateLocation = () => {
+      if (navigator.geolocation && currentUser) {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            try {
+              await fetch(`/api/users/${currentUser.id}/location`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  latitude: position.coords.latitude.toString(),
+                  longitude: position.coords.longitude.toString(),
+                }),
+              });
+            } catch (error) {
+              console.error('Location update error:', error);
+            }
+          },
+          (error) => {
+            console.error('Geolocation error:', error);
+          }
+        );
+      }
+    };
+
+    updateLocation();
+    const interval = setInterval(updateLocation, 60000); // Every minute
+    
+    return () => clearInterval(interval);
+  }, [currentUser]);
 
   // Fetch user reactions
   const { data: reactions } = useQuery<Reaction[]>({
@@ -62,10 +100,25 @@ export default function Profile({ currentUser, setCurrentUser }: ProfileProps) {
       return;
     }
 
+    const searchAgeMin = parseInt(editData.searchAgeMin);
+    const searchAgeMax = parseInt(editData.searchAgeMax);
+    const searchDistanceKm = parseInt(editData.searchDistanceKm);
+
+    if (isNaN(searchAgeMin) || isNaN(searchAgeMax) || isNaN(searchDistanceKm)) {
+      alert("Please enter valid search preferences");
+      return;
+    }
+
     updateUserMutation.mutate({
       name: editData.name,
       age,
       bio: editData.bio,
+      gender: editData.gender,
+      searchGoals: JSON.stringify(editData.searchGoals),
+      searchGender: editData.searchGender,
+      searchAgeMin,
+      searchAgeMax,
+      searchDistanceKm,
     });
   };
 
@@ -74,6 +127,12 @@ export default function Profile({ currentUser, setCurrentUser }: ProfileProps) {
       name: currentUser?.name || "",
       age: currentUser?.age.toString() || "",
       bio: currentUser?.bio || "",
+      gender: currentUser?.gender || "",
+      searchGoals: currentUser?.searchGoals ? JSON.parse(currentUser.searchGoals) : [],
+      searchGender: currentUser?.searchGender || "any",
+      searchAgeMin: currentUser?.searchAgeMin?.toString() || "18",
+      searchAgeMax: currentUser?.searchAgeMax?.toString() || "99",
+      searchDistanceKm: currentUser?.searchDistanceKm?.toString() || "50",
     });
     setIsEditing(false);
   };
@@ -200,6 +259,110 @@ export default function Profile({ currentUser, setCurrentUser }: ProfileProps) {
                   </div>
                 )}
               </div>
+
+              {/* Gender Selection */}
+              {isEditing && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Пол</label>
+                  <select
+                    value={editData.gender}
+                    onChange={(e) => setEditData(prev => ({ ...prev, gender: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-md p-2"
+                  >
+                    <option value="">Не указан</option>
+                    <option value="male">Мужской</option>
+                    <option value="female">Женский</option>
+                    <option value="other">Другой</option>
+                  </select>
+                </div>
+              )}
+
+              {/* Search Preferences */}
+              {isEditing && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Цели поиска</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { value: 'dating', label: 'Свидание' },
+                        { value: 'relationship', label: 'Отношения' },
+                        { value: 'friendship', label: 'Дружба' },
+                        { value: 'chat', label: 'Пообщаться' }
+                      ].map(goal => (
+                        <label key={goal.value} className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            checked={editData.searchGoals.includes(goal.value)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setEditData(prev => ({
+                                  ...prev,
+                                  searchGoals: [...prev.searchGoals, goal.value]
+                                }));
+                              } else {
+                                setEditData(prev => ({
+                                  ...prev,
+                                  searchGoals: prev.searchGoals.filter(g => g !== goal.value)
+                                }));
+                              }
+                            }}
+                            className="rounded"
+                          />
+                          <span className="text-sm">{goal.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Ищу</label>
+                    <select
+                      value={editData.searchGender}
+                      onChange={(e) => setEditData(prev => ({ ...prev, searchGender: e.target.value }))}
+                      className="w-full border border-gray-300 rounded-md p-2"
+                    >
+                      <option value="any">Любой пол</option>
+                      <option value="male">Мужчин</option>
+                      <option value="female">Женщин</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Возраст от</label>
+                      <Input
+                        type="number"
+                        value={editData.searchAgeMin}
+                        onChange={(e) => setEditData(prev => ({ ...prev, searchAgeMin: e.target.value }))}
+                        min="18"
+                        max="99"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">до</label>
+                      <Input
+                        type="number"
+                        value={editData.searchAgeMax}
+                        onChange={(e) => setEditData(prev => ({ ...prev, searchAgeMax: e.target.value }))}
+                        min="18"
+                        max="99"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Расстояние (км)</label>
+                    <Input
+                      type="number"
+                      value={editData.searchDistanceKm}
+                      onChange={(e) => setEditData(prev => ({ ...prev, searchDistanceKm: e.target.value }))}
+                      min="1"
+                      max="1000"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
 
               {/* Action Buttons */}
               <div className="flex space-x-2">

@@ -12,39 +12,62 @@ interface MatchFinderProps {
 export function MatchFinder({ currentUser, onMatchFound }: MatchFinderProps) {
   const [isSearching, setIsSearching] = useState(false);
   const [foundMatch, setFoundMatch] = useState<{ match: Match; partner: User } | null>(null);
-  const [timeRemaining, setTimeRemaining] = useState(30);
+  const [timeRemaining, setTimeRemaining] = useState(60);
+  const [searchFailed, setSearchFailed] = useState(false);
 
   const startSearch = async () => {
     if (!currentUser) return;
     
     setIsSearching(true);
+    setSearchFailed(false);
+    setTimeRemaining(60);
     
-    try {
-      const response = await fetch('/api/matches/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: currentUser.id }),
+    // Start countdown timer
+    const countdown = setInterval(() => {
+      setTimeRemaining(prev => {
+        if (prev <= 1) {
+          clearInterval(countdown);
+          return 0;
+        }
+        return prev - 1;
       });
-      
-      const result = await response.json();
-      
-      if (result.success && result.match && result.partner) {
-        // Match found! Show success message and redirect to chat
-        setFoundMatch({ match: result.match, partner: result.partner });
-        setIsSearching(false);
+    }, 1000);
+
+    // Try to find match for 1 minute
+    const searchInterval = setInterval(async () => {
+      try {
+        const response = await fetch('/api/matches/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: currentUser.id }),
+        });
         
-        // Auto redirect to chat after 2 seconds
-        setTimeout(() => {
-          onMatchFound(result.match, result.partner);
-        }, 2000);
-      } else {
-        // No match found
-        setIsSearching(false);
+        const result = await response.json();
+        
+        if (result.success && result.match && result.partner) {
+          // Match found! Show success message and redirect to chat
+          clearInterval(searchInterval);
+          clearInterval(countdown);
+          setFoundMatch({ match: result.match, partner: result.partner });
+          setIsSearching(false);
+          
+          // Auto redirect to chat after 2 seconds
+          setTimeout(() => {
+            onMatchFound(result.match, result.partner);
+          }, 2000);
+        }
+      } catch (error) {
+        console.error('Search failed:', error);
       }
-    } catch (error) {
-      console.error('Search failed:', error);
+    }, 3000); // Check every 3 seconds
+
+    // Stop searching after 1 minute
+    setTimeout(() => {
+      clearInterval(searchInterval);
+      clearInterval(countdown);
       setIsSearching(false);
-    }
+      setSearchFailed(true);
+    }, 60000);
   };
 
   const handleAccept = async () => {
@@ -122,6 +145,29 @@ export function MatchFinder({ currentUser, onMatchFound }: MatchFinderProps) {
     );
   }
 
+  if (searchFailed) {
+    return (
+      <div className="p-6 max-w-md mx-auto text-center">
+        <Card className="bg-white shadow-lg">
+          <CardContent className="p-6">
+            <div className="mb-6">
+              <div className="text-6xl mb-4">🤔</div>
+              <h2 className="text-xl font-semibold mb-2">Пока не нашли никого с твоим мемо-вкусом</h2>
+              <p className="text-gray-600 mb-6">Лови мемчики</p>
+              <Button 
+                onClick={() => window.location.href = '/'}
+                size="lg"
+                className="w-full"
+              >
+                К мемасикам 🔥
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (isSearching) {
     return (
       <div className="p-6 max-w-md mx-auto text-center">
@@ -130,7 +176,8 @@ export function MatchFinder({ currentUser, onMatchFound }: MatchFinderProps) {
             <div className="mb-6">
               <div className="w-16 h-16 mx-auto mb-4 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
               <h2 className="text-xl font-semibold mb-2">Поиск матча...</h2>
-              <p className="text-gray-600">Ищем кого-то с похожим чувством юмора</p>
+              <p className="text-gray-600 mb-2">Ищем кого-то с похожим чувством юмора</p>
+              <div className="text-sm text-gray-500">Осталось: {timeRemaining} сек.</div>
             </div>
           </CardContent>
         </Card>
@@ -149,7 +196,10 @@ export function MatchFinder({ currentUser, onMatchFound }: MatchFinderProps) {
           </div>
 
           <Button 
-            onClick={startSearch}
+            onClick={() => {
+              setSearchFailed(false);
+              startSearch();
+            }}
             size="lg"
             className="w-full"
             data-testid="button-start-search"

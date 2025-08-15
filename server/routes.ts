@@ -121,13 +121,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
-  // Find match
+  // Update user location
+  app.put("/api/users/:id/location", async (req, res) => {
+    try {
+      const { latitude, longitude } = req.body;
+      await storage.updateUserLocation(req.params.id, latitude, longitude);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Location update error:", error);
+      res.status(500).json({ error: "Failed to update location" });
+    }
+  });
+
+  // Find match with improved logic
   app.post("/api/matches/search", async (req, res) => {
     try {
       const { userId } = req.body;
 
       if (!userId) {
         return res.status(400).json({ error: "User ID required" });
+      }
+
+      // Get current user
+      const currentUser = await storage.getUserById(userId);
+      if (!currentUser) {
+        return res.status(404).json({ error: "User not found" });
       }
 
       // Check if user already has an active match
@@ -141,39 +159,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add user to searching list
       searchingUsers.add(userId);
 
-      // Remove user from searching after 30 seconds if no match found
-      setTimeout(() => {
-        searchingUsers.delete(userId);
-      }, 30000);
-
-      // Find online users who are also actively searching (excluding current user)
-      const availablePartners = Array.from(searchingUsers).filter(id => 
-        id !== userId && clients.has(id)
+      // Find compatible online users who are also actively searching
+      const availablePartners = await storage.findCompatibleUsers(userId);
+      const compatibleSearchingPartners = availablePartners.filter(partner => 
+        searchingUsers.has(partner.id) && clients.has(partner.id)
       );
 
-      if (availablePartners.length === 0) {
-        return res.json({ success: false, message: "No other users searching for matches" });
+      if (compatibleSearchingPartners.length === 0) {
+        return res.json({ success: false, message: "No compatible users searching for matches" });
       }
 
-      // Pick a random searching user
-      const partnerId = availablePartners[Math.floor(Math.random() * availablePartners.length)];
+      // Pick a random compatible searching user
+      const partner = compatibleSearchingPartners[Math.floor(Math.random() * compatibleSearchingPartners.length)];
 
       // Remove both users from searching
       searchingUsers.delete(userId);
-      searchingUsers.delete(partnerId);
+      searchingUsers.delete(partner.id);
 
       // Create match
-      const match = await storage.createMatch(userId, partnerId);
-
-      // Get partner info
-      const partner = await storage.getUserById(partnerId);
+      const match = await storage.createMatch(userId, partner.id);
 
       // Create chat session
       const chatSession = await storage.createChatSession(match.id);
 
       // Notify both users via WebSocket
       const userWs = clients.get(userId);
-      const partnerWs = clients.get(partnerId);
+      const partnerWs = clients.get(partner.id);
 
       if (userWs) {
         userWs.send(JSON.stringify({
@@ -185,7 +196,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (partnerWs) {
-        const currentUser = await storage.getUserById(userId);
         partnerWs.send(JSON.stringify({
           type: 'match',
           match,

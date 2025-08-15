@@ -9,6 +9,18 @@ export const users = pgTable("users", {
   age: integer("age").notNull(),
   bio: text("bio"),
   telegramId: text("telegram_id").unique(),
+  gender: text("gender"), // male, female, other
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  locationUpdatedAt: timestamp("location_updated_at"),
+  
+  // Search preferences
+  searchGoals: text("search_goals"), // JSON array: ["dating", "relationship", "friendship", "chat"]
+  searchGender: text("search_gender"), // male, female, any
+  searchAgeMin: integer("search_age_min").default(18),
+  searchAgeMax: integer("search_age_max").default(99),
+  searchDistanceKm: integer("search_distance_km").default(50), // in kilometers
+  
   createdAt: timestamp("created_at").defaultNow(),
 });
 

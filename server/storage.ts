@@ -1,5 +1,9 @@
 import { type User, type InsertUser, type Meme, type InsertMeme, type Reaction, type InsertReaction, type Match, type InsertMatch, type ChatSession, type Message, type InsertMessage } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { eq, ne } from "drizzle-orm"; // Assuming drizzle-orm is used for database operations
+
+// Placeholder for actual database tables if using Drizzle ORM
+// const users = ...; 
 
 export interface IStorage {
   // Users
@@ -7,6 +11,8 @@ export interface IStorage {
   getUserById(id: string): Promise<User | undefined>;
   getUserByTelegramId(telegramId: string): Promise<User | undefined>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+  updateUserLocation(id: string, latitude: string, longitude: string): Promise<void>;
+  findCompatibleUsers(userId: string): Promise<User[]>;
 
   // Memes
   createMeme(meme: InsertMeme): Promise<Meme>;
@@ -26,6 +32,9 @@ export interface IStorage {
   getMatchById(id: string): Promise<Match | undefined>;
   updateMatchStatus(id: string, status: string): Promise<void>;
   findPotentialMatch(userId: string, memeId: string, isLike: boolean): Promise<User | undefined>;
+  acceptMatch(matchId: string, userId: string): Promise<any>;
+  declineMatch(matchId: string): Promise<void>;
+  getAllUsers(): Promise<User[]>;
 
   // Chat Sessions
   createChatSession(matchId: string): Promise<ChatSession>;
@@ -34,8 +43,7 @@ export interface IStorage {
   getActiveChatSessions(): Promise<ChatSession[]>;
 
   // Messages
-  createMessage(message: InsertMessage): Promise<Message>;
-  getChatMessages(chatSessionId: string): Promise<Message[]>;
+  createMessage(message: { chatSessionId: string; senderId: string; content: string }): Promise<Message>;
 }
 
 export class MemStorage implements IStorage {
@@ -46,7 +54,11 @@ export class MemStorage implements IStorage {
   private chatSessions: Map<string, ChatSession> = new Map();
   private messages: Map<string, Message> = new Map();
 
-  constructor() {
+  // Assuming 'db' is an instance of your database client (e.g., Drizzle's db instance)
+  // private db: any; 
+
+  constructor(/* db: any */) {
+    // this.db = db;
     this.initializeTestData();
   }
 
@@ -57,19 +69,46 @@ export class MemStorage implements IStorage {
         name: "Анна",
         age: 24,
         bio: "Обожаю мемы про программистов и котиков 😸",
-        telegramId: null
+        telegramId: null,
+        gender: "female",
+        searchGoals: JSON.stringify(["relationship", "friendship"]),
+        searchAgeMin: 20,
+        searchAgeMax: 30,
+        searchGender: "male",
+        searchDistanceKm: 50,
+        latitude: "55.7558", // Moscow
+        longitude: "37.6173",
+        locationUpdatedAt: new Date()
       },
       {
         name: "Максим",
         age: 26,
         bio: "Мемы - это моя жизнь! Ищу партнера для смеха 😄",
-        telegramId: null
+        telegramId: null,
+        gender: "male",
+        searchGoals: JSON.stringify(["dating", "friendship"]),
+        searchAgeMin: 22,
+        searchAgeMax: 28,
+        searchGender: "female",
+        searchDistanceKm: 100,
+        latitude: "55.7558", // Moscow
+        longitude: "37.6173",
+        locationUpdatedAt: new Date()
       },
       {
         name: "София",
         age: 22,
         bio: "Если не смеешься над мемами - мы не подходим друг другу",
-        telegramId: null
+        telegramId: null,
+        gender: "female",
+        searchGoals: JSON.stringify(["dating"]),
+        searchAgeMin: 24,
+        searchAgeMax: 35,
+        searchGender: "male",
+        searchDistanceKm: 75,
+        latitude: "59.9343", // Saint Petersburg
+        longitude: "30.3351",
+        locationUpdatedAt: new Date()
       }
     ];
 
@@ -209,6 +248,8 @@ export class MemStorage implements IStorage {
         user2Id: matchData.user2,
         memeId: matchData.meme,
         status: "active",
+        user1Accepted: true, // For simplicity in test data
+        user2Accepted: true, // For simplicity in test data
         createdAt: new Date()
       });
     });
@@ -222,7 +263,17 @@ export class MemStorage implements IStorage {
       id,
       bio: insertUser.bio || "",
       telegramId: insertUser.telegramId || null,
-      createdAt: new Date()
+      createdAt: new Date(),
+      // Initialize new fields with default values
+      gender: insertUser.gender || "any",
+      searchGoals: insertUser.searchGoals || JSON.stringify(["friendship"]), // Default to friendship
+      searchAgeMin: insertUser.searchAgeMin || 18,
+      searchAgeMax: insertUser.searchAgeMax || 99,
+      searchGender: insertUser.searchGender || "any",
+      searchDistanceKm: insertUser.searchDistanceKm || 50,
+      latitude: insertUser.latitude || null,
+      longitude: insertUser.longitude || null,
+      locationUpdatedAt: insertUser.locationUpdatedAt || null,
     };
     this.users.set(id, user);
     return user;
@@ -240,9 +291,111 @@ export class MemStorage implements IStorage {
     const user = this.users.get(id);
     if (!user) return undefined;
 
-    const updatedUser = { ...user, ...updates };
+    // Ensure new fields are handled if provided in updates
+    const updatedUser = { 
+      ...user, 
+      ...updates,
+      gender: updates.gender !== undefined ? updates.gender : user.gender,
+      searchGoals: updates.searchGoals !== undefined ? updates.searchGoals : user.searchGoals,
+      searchAgeMin: updates.searchAgeMin !== undefined ? updates.searchAgeMin : user.searchAgeMin,
+      searchAgeMax: updates.searchAgeMax !== undefined ? updates.searchAgeMax : user.searchAgeMax,
+      searchGender: updates.searchGender !== undefined ? updates.searchGender : user.searchGender,
+      searchDistanceKm: updates.searchDistanceKm !== undefined ? updates.searchDistanceKm : user.searchDistanceKm,
+      latitude: updates.latitude !== undefined ? updates.latitude : user.latitude,
+      longitude: updates.longitude !== undefined ? updates.longitude : user.longitude,
+      locationUpdatedAt: updates.locationUpdatedAt !== undefined ? updates.locationUpdatedAt : user.locationUpdatedAt,
+    };
     this.users.set(id, updatedUser);
     return updatedUser;
+  }
+
+  async updateUserLocation(id: string, latitude: string, longitude: string): Promise<void> {
+    const user = this.users.get(id);
+    if (user) {
+      this.users.set(id, {
+        ...user,
+        latitude,
+        longitude,
+        locationUpdatedAt: new Date()
+      });
+    }
+  }
+
+  // Calculate distance between two coordinates using Haversine formula
+  private calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Earth's radius in kilometers
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  }
+
+  async findCompatibleUsers(userId: string): Promise<User[]> {
+    const currentUser = await this.getUserById(userId);
+    if (!currentUser) return [];
+
+    // Get all users except current user
+    const allUsers = Array.from(this.users.values()).filter(user => user.id !== userId);
+
+    const compatibleUsers = allUsers.filter(user => {
+      // Parse search goals
+      const currentUserGoals = currentUser.searchGoals ? JSON.parse(currentUser.searchGoals) : [];
+      const userGoals = user.searchGoals ? JSON.parse(user.searchGoals) : [];
+
+      // Check if goals are compatible (at least one common goal)
+      const hasCommonGoals = currentUserGoals.some((goal: string) => userGoals.includes(goal));
+      if (!hasCommonGoals && currentUserGoals.length > 0 && userGoals.length > 0) {
+        return false;
+      }
+
+      // Check gender preferences
+      if (currentUser.searchGender && currentUser.searchGender !== 'any' && user.gender !== currentUser.searchGender) {
+        return false;
+      }
+      if (user.searchGender && user.searchGender !== 'any' && currentUser.gender !== user.searchGender) {
+        return false;
+      }
+
+      // Check age preferences
+      if (currentUser.searchAgeMin !== undefined && user.age < currentUser.searchAgeMin) {
+        return false;
+      }
+      if (currentUser.searchAgeMax !== undefined && user.age > currentUser.searchAgeMax) {
+        return false;
+      }
+      if (user.searchAgeMin !== undefined && currentUser.age < user.searchAgeMin) {
+        return false;
+      }
+      if (user.searchAgeMax !== undefined && currentUser.age > user.searchAgeMax) {
+        return false;
+      }
+
+      // Check distance if both users have location
+      if (currentUser.latitude && currentUser.longitude && user.latitude && user.longitude) {
+        const distance = this.calculateDistance(
+          parseFloat(currentUser.latitude),
+          parseFloat(currentUser.longitude),
+          parseFloat(user.latitude),
+          parseFloat(user.longitude)
+        );
+
+        const maxDistance = Math.min(
+          currentUser.searchDistanceKm || 50,
+          user.searchDistanceKm || 50
+        );
+
+        if (distance > maxDistance) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    return compatibleUsers;
   }
 
   // Memes
@@ -316,7 +469,7 @@ export class MemStorage implements IStorage {
   }
 
   // Matches
-  async createMatch(insertMatch: any): Promise<Match> {
+  async createMatch(insertMatch: InsertMatch): Promise<Match> {
     const id = randomUUID();
     const match: Match = {
       id,
@@ -404,13 +557,12 @@ export class MemStorage implements IStorage {
 
       // Create chat session
       const chatSessionId = randomUUID();
-      const chatSession = {
+      const chatSession: ChatSession = {
         id: chatSessionId,
         matchId: matchId,
         startTime: new Date(),
         endTime: null,
-        isActive: true,
-        duration: 300 // 5 minutes
+        isActive: true
       };
       this.chatSessions.set(chatSessionId, chatSession);
 
@@ -465,7 +617,7 @@ export class MemStorage implements IStorage {
   }
 
   // Messages
-  async createMessage(data: { chatSessionId: string; senderId: string; content: string }) {
+  async createMessage(data: { chatSessionId: string; senderId: string; content: string }): Promise<Message> {
     const id = randomUUID();
     const message: Message = {
       ...data,

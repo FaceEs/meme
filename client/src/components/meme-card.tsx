@@ -13,7 +13,7 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
 
   const handleReaction = (isLike: boolean) => {
     setShowReaction(isLike);
-    
+
     setTimeout(() => {
       setShowReaction(null);
       onReaction(isLike);
@@ -62,7 +62,7 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
                 <X className="h-8 w-8 text-white" />
               </div>
             </div>
-            
+
             {/* Right side - Like */}
             <div 
               className="flex-1 flex items-center justify-center cursor-pointer opacity-0 hover:opacity-100 transition-opacity bg-gradient-to-l from-green-500/20 to-transparent"
@@ -75,7 +75,7 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
             </div>
           </div>
         </div>
-        
+
         <div className="p-4 bg-white">
           <p className="text-sm font-medium text-center" data-testid="meme-caption">
             {meme.caption}
