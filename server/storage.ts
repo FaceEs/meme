@@ -465,21 +465,15 @@ export class MemStorage implements IStorage {
   }
 
   // Messages
-  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+  async createMessage(data: { chatSessionId: string; senderId: string; content: string }) {
     const id = randomUUID();
     const message: Message = {
-      ...insertMessage,
+      ...data,
       id,
       createdAt: new Date()
     };
     this.messages.set(id, message);
     return message;
-  }
-
-  async getChatMessages(chatSessionId: string): Promise<Message[]> {
-    return Array.from(this.messages.values())
-      .filter(m => m.chatSessionId === chatSessionId)
-      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
   }
 }
 

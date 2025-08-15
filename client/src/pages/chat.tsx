@@ -169,6 +169,17 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
   // Get partner info
   const partnerId = match.user1Id === currentUser.id ? match.user2Id : match.user1Id;
 
+  // Fetch partner info
+  const { data: partner } = useQuery<User>({
+    queryKey: ['/api/users', partnerId],
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${partnerId}`);
+      if (!response.ok) throw new Error('Failed to fetch partner');
+      return response.json();
+    },
+    enabled: !!partnerId,
+  });
+
   // Show decision screen if chat ended
   if (showDecision && chatEnded) {
     return (
@@ -239,20 +250,23 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
   return (
     <div className="max-w-md mx-auto bg-white min-h-screen flex flex-col">
       {/* Chat Header */}
-      <header className="bg-gradient-to-r from-secondary to-success p-4 text-white">
-        <div className="flex items-center justify-between">
+      <header className="bg-gradient-to-r from-secondary to-success text-white">
+        <div className="flex items-center justify-between p-4">
+          {/* Left - Close button */}
+          <button onClick={() => setLocation('/matches')} data-testid="button-back-to-matches">
+            <X size={20} />
+          </button>
+          
+          {/* Center - Avatar and name */}
           <div className="flex items-center space-x-3">
-            <button onClick={() => setLocation('/matches')} data-testid="button-back-to-matches">
-              <ArrowLeft size={20} />
-            </button>
             <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white bg-white/20">
               <div className="w-full h-full bg-gradient-to-br from-white/20 to-white/10 flex items-center justify-center text-lg">
                 👤
               </div>
             </div>
-            <div>
+            <div className="text-center">
               <h3 className="font-semibold" data-testid="chat-partner-name">
-                Match #{partnerId.slice(0, 8)}
+                {partner?.name || 'Loading...'}
               </h3>
               <p className="text-xs opacity-90">
                 {chatEnded ? "Chat ended" : "Online now"}
@@ -260,17 +274,27 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
             </div>
           </div>
           
-          {/* Timer */}
-          {timeRemaining !== null && !chatEnded && (
-            <div className="text-center">
-              <div className="text-2xl font-bold flex items-center space-x-1" data-testid="chat-timer">
-                <Clock size={20} />
-                <span>{formatTime(timeRemaining)}</span>
-              </div>
-              <div className="text-xs opacity-90">remaining</div>
-            </div>
-          )}
+          {/* Right - Heart button */}
+          <button 
+            onClick={() => handleDecision(true)}
+            disabled={chatEnded || updateMatchMutation.isPending}
+            className="p-2 rounded-full hover:bg-white/20 transition-colors disabled:opacity-50"
+            data-testid="button-heart"
+          >
+            <Heart size={20} fill={chatEnded ? 'transparent' : 'currentColor'} />
+          </button>
         </div>
+        
+        {/* Timer below header */}
+        {timeRemaining !== null && !chatEnded && (
+          <div className="text-center pb-4">
+            <div className="text-2xl font-bold flex items-center justify-center space-x-1" data-testid="chat-timer">
+              <Clock size={20} />
+              <span>{formatTime(timeRemaining)}</span>
+            </div>
+            <div className="text-xs opacity-90">remaining</div>
+          </div>
+        )}
       </header>
 
       {/* Messages */}
@@ -323,7 +347,7 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
       {/* Chat Input */}
       {!chatEnded && (
         <footer className="p-4 border-t border-gray-200">
-          <form onSubmit={handleSendMessage} className="flex space-x-2">
+          <form onSubmit={handleSendMessage} className="flex space-x-2 mb-2">
             <Input
               type="text"
               placeholder="Type a message..."
@@ -342,6 +366,17 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
               <Send size={16} />
             </Button>
           </form>
+          
+          {/* End chat button */}
+          <Button 
+            onClick={() => handleDecision(false)}
+            disabled={updateMatchMutation.isPending}
+            variant="outline"
+            className="w-full text-red-600 border-red-600 hover:bg-red-50"
+            data-testid="button-end-chat"
+          >
+            End Chat
+          </Button>
         </footer>
       )}
     </div>

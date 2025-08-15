@@ -12,6 +12,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   const clients = new Map<string, WebSocket>();
 
+  // Track users actively searching for matches
+  const searchingUsers = new Set<string>();
+
   // User routes
   app.post("/api/users", async (req, res) => {
     try {
@@ -23,12 +26,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get user profile
   app.get("/api/users/:id", async (req, res) => {
-    const user = await storage.getUserById(req.params.id);
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
+    try {
+      const user = await storage.getUserById(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Get user error:", error);
+      res.status(500).json({ error: "Failed to get user" });
     }
-    res.json(user);
   });
 
   app.put("/api/users/:id", async (req, res) => {
@@ -48,11 +57,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const { excludeIds } = req.query;
     const excludeArray = excludeIds && excludeIds !== '' ? (excludeIds as string).split(',').filter(id => id.trim()) : [];
     const meme = await storage.getRandomMeme(excludeArray);
-    
+
     if (!meme) {
       return res.status(404).json({ error: "No memes available" });
     }
-    
+
     res.json(meme);
   });
 
@@ -65,22 +74,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/reactions", async (req, res) => {
     try {
       const reactionData = insertReactionSchema.parse(req.body);
-      
+
       // Check if user already reacted to this meme
       const existingReaction = await storage.getUserReactionForMeme(
         reactionData.userId, 
         reactionData.memeId
       );
-      
+
       if (existingReaction) {
         return res.status(400).json({ error: "Already reacted to this meme" });
       }
 
       const reaction = await storage.createReaction(reactionData);
-      
+
       // Update meme stats
       await storage.updateMemeStats(reactionData.memeId, reactionData.isLike);
-      
+
       res.json({ reaction });
     } catch (error) {
       res.status(400).json({ error: "Invalid reaction data" });
@@ -112,74 +121,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
-  // New match search endpoint
+  // Find match
   app.post("/api/matches/search", async (req, res) => {
     try {
       const { userId } = req.body;
-      
+
       if (!userId) {
         return res.status(400).json({ error: "User ID required" });
       }
 
-      // Find a random online user (for testing, all users are "online")
-      const allUsers = await storage.getAllUsers();
-      const otherUsers = allUsers.filter(u => u.id !== userId);
-      
-      if (otherUsers.length === 0) {
-        return res.json({ match: null, partner: null, message: "Никого не найдено" });
+      // Check if user already has an active match
+      const existingMatches = await storage.getUserMatches(userId);
+      const activeMatch = existingMatches.find(m => m.status === 'pending');
+
+      if (activeMatch) {
+        return res.json({ success: false, message: "Already in an active match" });
       }
 
-      // Pick a random user
-      const randomUser = otherUsers[Math.floor(Math.random() * otherUsers.length)];
-      
-      // Create active match immediately
-      const match = await storage.createMatch({
-        user1Id: userId,
-        user2Id: randomUser.id,
-        status: "active"
-      });
+      // Add user to searching list
+      searchingUsers.add(userId);
+
+      // Remove user from searching after 30 seconds if no match found
+      setTimeout(() => {
+        searchingUsers.delete(userId);
+      }, 30000);
+
+      // Find online users who are also actively searching (excluding current user)
+      const availablePartners = Array.from(searchingUsers).filter(id => 
+        id !== userId && clients.has(id)
+      );
+
+      if (availablePartners.length === 0) {
+        return res.json({ success: false, message: "No other users searching for matches" });
+      }
+
+      // Pick a random searching user
+      const partnerId = availablePartners[Math.floor(Math.random() * availablePartners.length)];
+
+      // Remove both users from searching
+      searchingUsers.delete(userId);
+      searchingUsers.delete(partnerId);
+
+      // Create match
+      const match = await storage.createMatch(userId, partnerId);
+
+      // Get partner info
+      const partner = await storage.getUserById(partnerId);
 
       // Create chat session
       const chatSession = await storage.createChatSession(match.id);
-      
-      // Notify both users via WebSocket if connected
-      const user1Socket = clients.get(userId);
-      const user2Socket = clients.get(randomUser.id);
-      
-      const matchData = {
-        type: 'match_found',
-        match,
-        chatSessionId: chatSession.id,
-        partner: randomUser
-      };
-      
-      if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
-        user1Socket.send(JSON.stringify(matchData));
-      }
-      if (user2Socket && user2Socket.readyState === WebSocket.OPEN) {
-        user2Socket.send(JSON.stringify({
-          ...matchData,
-          partner: await storage.getUserById(userId)
+
+      // Notify both users via WebSocket
+      const userWs = clients.get(userId);
+      const partnerWs = clients.get(partnerId);
+
+      if (userWs) {
+        userWs.send(JSON.stringify({
+          type: 'match',
+          match,
+          partner,
+          chatSessionId: chatSession.id
         }));
       }
-      
-      // Auto-end chat session after 10 minutes
-      setTimeout(async () => {
-        await storage.endChatSession(chatSession.id);
-        
-        const endData = { type: 'chatEnded', chatSessionId: chatSession.id };
-        if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
-          user1Socket.send(JSON.stringify(endData));
-        }
-        if (user2Socket && user2Socket.readyState === WebSocket.OPEN) {
-          user2Socket.send(JSON.stringify(endData));
-        }
-      }, 10 * 60 * 1000); // 10 minutes
 
-      res.json({ success: true, match, partner: randomUser, chatSessionId: chatSession.id });
+      if (partnerWs) {
+        const currentUser = await storage.getUserById(userId);
+        partnerWs.send(JSON.stringify({
+          type: 'match',
+          match,
+          partner: currentUser,
+          chatSessionId: chatSession.id
+        }));
+      }
+
+      res.json({ success: true, match, partner });
     } catch (error) {
-      console.error('Match search error:', error);
-      res.status(500).json({ error: "Search failed" });
+      console.error("Match search error:", error);
+      res.status(500).json({ error: "Failed to search for match" });
     }
   });
 
@@ -187,7 +205,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.body;
       const matchId = req.params.id;
-      
+
       const result = await storage.acceptMatch(matchId, userId);
       res.json(result);
     } catch (error) {
@@ -225,38 +243,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url!, `http://${req.headers.host}`);
     const userId = url.searchParams.get('userId');
-    
+
     if (userId) {
       clients.set(userId, ws);
     }
 
-    ws.on('message', async (data) => {
+    // Listen for WebSocket messages
+    ws.on('message', async (message) => {
       try {
-        const message = JSON.parse(data.toString());
-        
-        if (message.type === 'sendMessage') {
-          const messageData = insertMessageSchema.parse({
-            chatSessionId: message.chatSessionId,
-            senderId: message.senderId,
-            content: message.content
+        const data = JSON.parse(message.toString());
+
+        if (data.type === 'sendMessage') {
+          // Save message to database
+          const savedMessage = await storage.createMessage({
+            chatSessionId: data.chatSessionId,
+            senderId: data.senderId,
+            content: data.content
           });
-          
-          const newMessage = await storage.createMessage(messageData);
-          
-          // Broadcast to all clients in the chat session
-          const chatSession = await storage.getChatSession(message.matchId);
-          if (chatSession) {
-            const match = await storage.getMatchById(chatSession.matchId);
-            if (match) {
-              const recipientId = match.user1Id === message.senderId ? match.user2Id : match.user1Id;
-              const recipientSocket = clients.get(recipientId);
-              
-              if (recipientSocket && recipientSocket.readyState === WebSocket.OPEN) {
-                recipientSocket.send(JSON.stringify({
-                  type: 'newMessage',
-                  message: newMessage
-                }));
-              }
+
+          // Forward to partner
+          const match = await storage.getMatchById(data.matchId);
+          if (match) {
+            const partnerId = match.user1Id === data.senderId ? match.user2Id : match.user1Id;
+            const partnerWs = clients.get(partnerId);
+
+            if (partnerWs && partnerWs.readyState === 1) {
+              partnerWs.send(JSON.stringify({
+                type: 'newMessage',
+                message: savedMessage,
+                chatSessionId: data.chatSessionId
+              }));
             }
           }
         }
@@ -265,9 +281,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
+    // Auto-end chat sessions after 10 minutes
+    setTimeout(() => {
+      // Find active chat sessions for this user and end them
+      const endUserChatSessions = async () => {
+        try {
+          const matches = await storage.getUserMatches(userId);
+          for (const match of matches) {
+            const chatSession = await storage.getChatSession(match.id);
+            if (chatSession && chatSession.isActive) {
+              // End the chat session
+              await storage.endChatSession(chatSession.id);
+
+              // Notify both users
+              const user1Ws = clients.get(match.user1Id);
+              const user2Ws = clients.get(match.user2Id);
+
+              const chatEndMessage = {
+                type: 'chatEnded',
+                matchId: match.id,
+                chatSessionId: chatSession.id
+              };
+
+              if (user1Ws && user1Ws.readyState === 1) {
+                user1Ws.send(JSON.stringify(chatEndMessage));
+              }
+
+              if (user2Ws && user2Ws.readyState === 1) {
+                user2Ws.send(JSON.stringify(chatEndMessage));
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Error ending chat sessions:', error);
+        }
+      };
+
+      endUserChatSessions();
+    }, 10 * 60 * 1000); // 10 minutes
+
     ws.on('close', () => {
       if (userId) {
         clients.delete(userId);
+        searchingUsers.delete(userId); // Remove from searching when disconnected
       }
     });
   });
@@ -276,22 +332,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   setInterval(async () => {
     const activeSessions = await storage.getActiveChatSessions();
     const now = new Date();
-    
+
     for (const session of activeSessions) {
       const startTime = new Date(session.startTime!);
       const elapsed = now.getTime() - startTime.getTime();
-      
+
       if (elapsed >= 10 * 60 * 1000) { // 10 minutes
         await storage.endChatSession(session.id);
-        
+
         // Notify clients
         const match = await storage.getMatchById(session.matchId);
         if (match) {
           const user1Socket = clients.get(match.user1Id);
           const user2Socket = clients.get(match.user2Id);
-          
+
           const endData = { type: 'chatEnded', chatSessionId: session.id };
-          
+
           if (user1Socket && user1Socket.readyState === WebSocket.OPEN) {
             user1Socket.send(JSON.stringify(endData));
           }

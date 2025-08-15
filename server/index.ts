@@ -1,8 +1,13 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { createServer } from './vite';
 
-const app = express();
+const app = createServer();
+
+// Bind to 0.0.0.0 to make accessible from outside container
+const HOST = process.env.HOST || '0.0.0.0';
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -63,7 +68,7 @@ app.use((req, res, next) => {
   const port = parseInt(process.env.PORT || '5000', 10);
   server.listen({
     port,
-    host: "0.0.0.0",
+    host: HOST,
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
