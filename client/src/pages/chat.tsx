@@ -38,12 +38,22 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
   // Fetch chat session
   const { data: chatSession } = useQuery<ChatSession>({
     queryKey: ['/api/matches', matchId, 'chat'],
+    queryFn: async () => {
+      const response = await fetch(`/api/matches/${matchId}/chat`);
+      if (!response.ok) throw new Error('Failed to fetch chat session');
+      return response.json();
+    },
     enabled: !!matchId,
   });
 
   // Fetch messages
   const { data: messages = [], refetch: refetchMessages } = useQuery<Message[]>({
     queryKey: ['/api/chat', chatSession?.id, 'messages'],
+    queryFn: async () => {
+      const response = await fetch(`/api/chat/${chatSession!.id}/messages`);
+      if (!response.ok) throw new Error('Failed to fetch messages');
+      return response.json();
+    },
     enabled: !!chatSession?.id,
     refetchInterval: 1000,
   });
