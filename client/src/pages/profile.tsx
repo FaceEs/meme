@@ -406,8 +406,7 @@ export default function Profile({ currentUser, setCurrentUser }: ProfileProps) {
                   <span className="bg-primary text-white px-3 py-1 rounded-full text-sm">Fun</span>
                 </div>
               </div>
-            </div>
-          </CardContent>
+            </CardContent>
         </Card>
       </main>
 
