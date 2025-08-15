@@ -129,6 +129,7 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
       if (currentMeme) {
         setReactedMemes(prev => [...prev, currentMeme.id]);
         setCurrentMemeKey(prev => prev + 1);
+        queryClient.invalidateQueries({ queryKey: ['/api/users', currentUser?.id, 'reactions'] });
       }
     },
   });

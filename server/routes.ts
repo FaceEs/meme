@@ -93,7 +93,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         match = await storage.createMatch({
           user1Id: reactionData.userId,
           user2Id: potentialMatch.id,
-          memeId: reactionData.memeId
+          status: "active"
         });
         
         // Create chat session

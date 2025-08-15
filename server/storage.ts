@@ -153,6 +153,7 @@ export class MemStorage implements IStorage {
         this.memes.set(id, {
           id,
           imageUrl: template.imageUrl,
+          videoUrl: null,
           caption,
           likes: Math.floor(Math.random() * 500),
           dislikes: Math.floor(Math.random() * 100),
@@ -186,8 +187,8 @@ export class MemStorage implements IStorage {
         if (meme) {
           this.memes.set(memeId, {
             ...meme,
-            likes: isLike ? meme.likes! + 1 : meme.likes!,
-            dislikes: !isLike ? meme.dislikes! + 1 : meme.dislikes!
+            likes: isLike ? (meme.likes || 0) + 1 : (meme.likes || 0),
+            dislikes: !isLike ? (meme.dislikes || 0) + 1 : (meme.dislikes || 0)
           });
         }
       });
@@ -285,8 +286,8 @@ export class MemStorage implements IStorage {
     if (meme) {
       const updatedMeme = {
         ...meme,
-        likes: isLike ? meme.likes! + 1 : meme.likes!,
-        dislikes: !isLike ? meme.dislikes! + 1 : meme.dislikes!
+        likes: isLike ? (meme.likes || 0) + 1 : (meme.likes || 0),
+        dislikes: !isLike ? (meme.dislikes || 0) + 1 : (meme.dislikes || 0)
       };
       this.memes.set(id, updatedMeme);
     }
@@ -315,12 +316,16 @@ export class MemStorage implements IStorage {
   }
 
   // Matches
-  async createMatch(insertMatch: InsertMatch): Promise<Match> {
+  async createMatch(insertMatch: any): Promise<Match> {
     const id = randomUUID();
     const match: Match = {
-      ...insertMatch,
       id,
-      status: "active",
+      user1Id: insertMatch.user1Id,
+      user2Id: insertMatch.user2Id,
+      status: insertMatch.status || "active",
+      user1Accepted: insertMatch.user1Accepted || false,
+      user2Accepted: insertMatch.user2Accepted || false,
+      expiresAt: insertMatch.expiresAt || null,
       createdAt: new Date()
     };
     this.matches.set(id, match);

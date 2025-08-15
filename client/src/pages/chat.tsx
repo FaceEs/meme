@@ -42,9 +42,10 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
   });
 
   // Fetch messages
-  const { data: messages, refetch: refetchMessages } = useQuery<Message[]>({
+  const { data: messages = [], refetch: refetchMessages } = useQuery<Message[]>({
     queryKey: ['/api/chat', chatSession?.id, 'messages'],
     enabled: !!chatSession?.id,
+    refetchInterval: 1000,
   });
 
   // Update match status mutation
