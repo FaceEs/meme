@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { User, Match } from "@/lib/types";
+import type { User, Match } from "@shared/schema";
 
 interface MatchModalProps {
   isOpen: boolean;

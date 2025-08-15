@@ -9,7 +9,7 @@ import Home from "@/pages/home";
 import Profile from "@/pages/profile";
 import Matches from "@/pages/matches";
 import Chat from "@/pages/chat";
-import type { User } from "./lib/types";
+import type { User } from "@shared/schema";
 
 function Router() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -27,7 +27,7 @@ function Router() {
       <Route path="/" component={() => <Home currentUser={currentUser} setCurrentUser={setCurrentUser} />} />
       <Route path="/profile" component={() => <Profile currentUser={currentUser} setCurrentUser={setCurrentUser} />} />
       <Route path="/matches" component={() => <Matches currentUser={currentUser} />} />
-      <Route path="/chat/:matchId" component={({ matchId }) => <Chat currentUser={currentUser} matchId={matchId} />} />
+      <Route path="/chat/:matchId" component={({ params }) => <Chat currentUser={currentUser} matchId={params.matchId} />} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -125,7 +125,8 @@ export function startTelegramBot(token: string, storage: IStorage, webClients: M
       return;
     }
 
-    const data = ctx.callbackQuery.data;
+    const data = 'data' in ctx.callbackQuery ? ctx.callbackQuery.data : null;
+    if (!data) return;
     const [action, memeId] = data!.split('_');
     const isLike = action === 'like';
 

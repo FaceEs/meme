@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Heart, X } from "lucide-react";
-import type { Meme } from "@/lib/types";
+import type { Meme } from "@shared/schema";
 
 interface MemeCardProps {
   meme: Meme;

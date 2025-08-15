@@ -7,7 +7,7 @@ export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   age: integer("age").notNull(),
-  bio: text("bio").default(""),
+  bio: text("bio"),
   telegramId: text("telegram_id").unique(),
   createdAt: timestamp("created_at").defaultNow(),
 });

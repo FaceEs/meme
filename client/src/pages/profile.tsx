@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Heart, MessageCircle } from "lucide-react";
 import { useLocation } from "wouter";
-import type { User, Reaction, Match } from "@/lib/types";
+import type { User, Reaction, Match } from "@shared/schema";
 
 interface ProfileProps {
   currentUser: User | null;

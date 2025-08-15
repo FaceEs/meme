@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft, Send, Clock, Heart, X } from "lucide-react";
 import { useLocation } from "wouter";
-import type { User, Match, ChatSession, Message } from "@/lib/types";
+import type { User, Match, ChatSession, Message } from "@shared/schema";
 
 interface ChatProps {
   currentUser: User | null;
@@ -79,7 +79,7 @@ export default function Chat({ currentUser, matchId }: ChatProps) {
   useEffect(() => {
     if (!chatSession || !chatSession.isActive) return;
 
-    const startTime = new Date(chatSession.startTime).getTime();
+    const startTime = new Date(chatSession.startTime!).getTime();
     const tenMinutes = 10 * 60 * 1000; // 10 minutes in milliseconds
 
     const updateTimer = () => {

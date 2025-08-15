@@ -51,33 +51,163 @@ export class MemStorage implements IStorage {
   }
 
   private initializeTestData() {
-    // Create test memes
-    const testMemes = [
+    // Create test users first
+    const testUsers = [
       {
-        imageUrl: "https://images.unsplash.com/photo-1611605698323-b1e99cfd37ea?w=800&h=800&fit=crop",
-        caption: "When you're trying to be productive but Netflix exists"
+        name: "Анна",
+        age: 24,
+        bio: "Обожаю мемы про программистов и котиков 😸",
+        telegramId: null
       },
       {
-        imageUrl: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=800&h=800&fit=crop",
-        caption: "Me trying to explain my code to rubber duck"
+        name: "Максим", 
+        age: 26,
+        bio: "Мемы - это моя жизнь! Ищу партнера для смеха 😄",
+        telegramId: null
       },
       {
-        imageUrl: "https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=800&h=800&fit=crop",
-        caption: "When someone says they don't like memes"
-      },
-      {
-        imageUrl: "https://images.unsplash.com/photo-1517849845537-4d257902454a?w=800&h=800&fit=crop",
-        caption: "Me after one compliment"
+        name: "София",
+        age: 22,
+        bio: "Если не смеешься над мемами - мы не подходим друг другу",
+        telegramId: null
       }
     ];
 
-    testMemes.forEach(meme => {
+    testUsers.forEach(userData => {
       const id = randomUUID();
-      this.memes.set(id, {
+      this.users.set(id, {
+        ...userData,
         id,
-        ...meme,
-        likes: Math.floor(Math.random() * 500),
-        dislikes: Math.floor(Math.random() * 100),
+        createdAt: new Date()
+      });
+    });
+
+    // Only 2 different images but many meme variations  
+    const memeTemplates = [
+      {
+        imageUrl: "https://images.unsplash.com/photo-1611605698323-b1e99cfd37ea?w=800&h=800&fit=crop",
+        captions: [
+          "Когда пытаешься работать, но есть Netflix",
+          "Я: сегодня буду продуктивным\nТакже я:",
+          "Понедельник vs пятница",
+          "Когда дедлайн завтра, а ты смотришь мемы",
+          "Моя мотивация работать:",
+          "Планы на день vs реальность",
+          "Когда босс спрашивает как дела с проектом",
+          "Я и моя продуктивность",
+          "Попытки сосредоточиться на работе",
+          "Когда говорят что Netflix это плохо",
+          "Мой график работы:",
+          "Попытки быть взрослым",
+          "Когда нужно работать, но есть интернет",
+          "Моя концентрация на работе",
+          "Планы vs прокрастинация",
+          "Когда пытаешься быть серьезным",
+          "Рабочий настрой в понедельник",
+          "Попытки следовать расписанию",
+          "Мотивация после обеда",
+          "Когда коллега спрашивает чем занят",
+          "Я и deadlines",
+          "Попытки работать из дома",
+          "Когда включаешь 'фоковый режим'",
+          "Планирование vs реальность",
+          "Моя эффективность после кофе"
+        ]
+      },
+      {
+        imageUrl: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=800&h=800&fit=crop", 
+        captions: [
+          "Я объясняю свой код резиновой уточке",
+          "Когда код работает, но ты не знаешь почему",
+          "Дебаг в 3 утра:",
+          "Когда наконец нашел баг",
+          "Объясняю код коллеге:",
+          "Код после рефакторинга:",
+          "Когда добавил одну строчку и все сломалось",
+          "Попытки понять код прошлого себя",
+          "Когда тестируешь в продакшене",
+          "Мой код vs код из интернета",
+          "Когда работает с первого раза",
+          "Объяснение архитектуры проекта",
+          "Код после code review", 
+          "Попытки оптимизировать производительность",
+          "Когда фикс создает новые баги",
+          "Мой CSS код:",
+          "Попытки написать документацию",
+          "Код в начале проекта vs в конце",
+          "Когда Git merge conflicts",
+          "Объясняю почему нужен рефакторинг",
+          "Мой код без комментариев",
+          "Попытки следовать best practices",
+          "Когда код проходит все тесты",
+          "Debugging session at 2am:",
+          "Мой JavaScript код:"
+        ]
+      }
+    ];
+
+    // Create ~50 memes using only 2 images
+    memeTemplates.forEach(template => {
+      template.captions.forEach(caption => {
+        const id = randomUUID();
+        this.memes.set(id, {
+          id,
+          imageUrl: template.imageUrl,
+          caption,
+          likes: Math.floor(Math.random() * 500),
+          dislikes: Math.floor(Math.random() * 100),
+          createdAt: new Date()
+        });
+      });
+    });
+
+    // Add some reactions from test users
+    const userIds = Array.from(this.users.keys());
+    const memeIds = Array.from(this.memes.keys()).slice(0, 20); // First 20 memes
+
+    userIds.forEach(userId => {
+      // Each user reacts to 8-12 random memes
+      const numReactions = 8 + Math.floor(Math.random() * 5);
+      const shuffledMemes = [...memeIds].sort(() => 0.5 - Math.random()).slice(0, numReactions);
+      
+      shuffledMemes.forEach(memeId => {
+        const id = randomUUID();
+        const isLike = Math.random() > 0.3; // 70% chance to like
+        this.reactions.set(id, {
+          id,
+          userId,
+          memeId,
+          isLike,
+          createdAt: new Date()
+        });
+
+        // Update meme stats
+        const meme = this.memes.get(memeId);
+        if (meme) {
+          this.memes.set(memeId, {
+            ...meme,
+            likes: isLike ? meme.likes! + 1 : meme.likes!,
+            dislikes: !isLike ? meme.dislikes! + 1 : meme.dislikes!
+          });
+        }
+      });
+    });
+
+    // Create some matches between test users
+    const matches = [
+      { user1: userIds[0], user2: userIds[1], meme: memeIds[0] },
+      { user1: userIds[1], user2: userIds[2], meme: memeIds[3] },
+      { user1: userIds[0], user2: userIds[2], meme: memeIds[7] }
+    ];
+
+    matches.forEach(matchData => {
+      const id = randomUUID();
+      this.matches.set(id, {
+        id,
+        user1Id: matchData.user1,
+        user2Id: matchData.user2, 
+        memeId: matchData.meme,
+        status: "active",
         createdAt: new Date()
       });
     });
@@ -89,6 +219,8 @@ export class MemStorage implements IStorage {
     const user: User = {
       ...insertUser,
       id,
+      bio: insertUser.bio || "",
+      telegramId: insertUser.telegramId || null,
       createdAt: new Date()
     };
     this.users.set(id, user);

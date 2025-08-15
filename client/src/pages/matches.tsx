@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Heart, MessageCircle, Clock } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import type { User, Match, Meme } from "@/lib/types";
+import type { User, Match, Meme } from "@shared/schema";
 
 interface MatchesProps {
   currentUser: User | null;

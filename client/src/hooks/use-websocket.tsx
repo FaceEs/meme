@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { User, Message } from '@/lib/types';
+import type { User, Message } from '@shared/schema';
 
 interface WebSocketMessage {
   type: 'match' | 'newMessage' | 'chatEnded';

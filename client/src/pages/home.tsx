@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Heart, MessageCircle } from "lucide-react";
 import { useLocation } from "wouter";
-import type { User, Meme, Match } from "@/lib/types";
+import type { User, Meme, Match } from "@shared/schema";
 
 interface HomeProps {
   currentUser: User | null;
@@ -36,7 +36,7 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
   useEffect(() => {
     if (lastMessage?.type === 'match') {
       setCurrentMatch(lastMessage.match);
-      setMatchedPartner(lastMessage.partner);
+      setMatchedPartner(lastMessage.partner || null);
       setShowMatch(true);
     }
   }, [lastMessage]);
