@@ -46,7 +46,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Meme routes
   app.get("/api/memes/random", async (req, res) => {
     const { excludeIds } = req.query;
-    const excludeArray = excludeIds ? (excludeIds as string).split(',') : [];
+    const excludeArray = excludeIds && excludeIds !== '' ? (excludeIds as string).split(',').filter(id => id.trim()) : [];
     const meme = await storage.getRandomMeme(excludeArray);
     
     if (!meme) {

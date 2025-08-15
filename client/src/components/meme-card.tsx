@@ -65,6 +65,12 @@ export function MemeCard({ meme, onReaction, isLoading }: MemeCardProps) {
         </div>
       </div>
 
+      {/* Debug info */}
+      <div className="text-center mb-4">
+        <p className="text-xs text-gray-400">ID: {meme.id.slice(0, 8)}</p>
+        <p className="text-xs text-gray-500">💡 Лайкните мем, который уже лайкали тестовые пользователи для матча!</p>
+      </div>
+
       {/* Action Buttons */}
       <div className="flex justify-center space-x-6">
         <button 

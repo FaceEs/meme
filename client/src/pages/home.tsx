@@ -24,6 +24,7 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
   const [currentMatch, setCurrentMatch] = useState<Match | null>(null);
   const [matchedPartner, setMatchedPartner] = useState<User | null>(null);
   const [reactedMemes, setReactedMemes] = useState<string[]>([]);
+  const [currentMemeKey, setCurrentMemeKey] = useState(0);
   const [profileData, setProfileData] = useState({
     name: "",
     age: "",
@@ -41,9 +42,42 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
     }
   }, [lastMessage]);
 
+  // Fetch user reactions first
+  const { data: userReactions } = useQuery<any[]>({
+    queryKey: ['/api/users', currentUser?.id, 'reactions'],
+    enabled: !!currentUser,
+  });
+
+  // Update reacted memes when reactions load
+  useEffect(() => {
+    if (userReactions && Array.isArray(userReactions)) {
+      setReactedMemes(userReactions.map((r: any) => r.memeId));
+    }
+  }, [userReactions]);
+
   // Fetch random meme
   const { data: currentMeme, isLoading: memeLoading, refetch: fetchNextMeme } = useQuery<Meme>({
-    queryKey: ['/api/memes/random', reactedMemes.join(',')],
+    queryKey: ['/api/memes/random', currentMemeKey],
+    queryFn: async () => {
+      const excludeIds = reactedMemes.join(',');
+      const url = excludeIds 
+        ? `/api/memes/random?excludeIds=${excludeIds}`
+        : '/api/memes/random';
+      
+      const response = await fetch(url);
+      if (!response.ok) {
+        if (response.status === 404) {
+          // No more memes - reset reactions to start over
+          setReactedMemes([]);
+          setCurrentMemeKey(prev => prev + 1);
+          const resetResponse = await fetch('/api/memes/random');
+          if (!resetResponse.ok) throw new Error('No memes available');
+          return resetResponse.json();
+        }
+        throw new Error('Failed to fetch meme');
+      }
+      return response.json();
+    },
     enabled: !!currentUser,
   });
 
@@ -81,13 +115,20 @@ export default function Home({ currentUser, setCurrentUser }: HomeProps) {
     },
     onSuccess: (data) => {
       if (data.match) {
-        setCurrentMatch(data.match);
-        // We'll get partner info via WebSocket
+        // Handle match immediately - get partner info
+        const partnerId = data.match.user1Id === currentUser!.id ? data.match.user2Id : data.match.user1Id;
+        fetch(`/api/users/${partnerId}`)
+          .then(res => res.json())
+          .then(partner => {
+            setCurrentMatch(data.match);
+            setMatchedPartner(partner);
+            setShowMatch(true);
+          });
       }
       // Add to reacted memes and fetch next
       if (currentMeme) {
         setReactedMemes(prev => [...prev, currentMeme.id]);
-        fetchNextMeme();
+        setCurrentMemeKey(prev => prev + 1);
       }
     },
   });

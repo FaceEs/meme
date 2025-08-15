@@ -270,7 +270,12 @@ export class MemStorage implements IStorage {
     const availableMemes = Array.from(this.memes.values())
       .filter(meme => !excludeIds.includes(meme.id));
     
-    if (availableMemes.length === 0) return undefined;
+    if (availableMemes.length === 0) {
+      // If no memes available, return a random meme from all
+      const allMemes = Array.from(this.memes.values());
+      if (allMemes.length === 0) return undefined;
+      return allMemes[Math.floor(Math.random() * allMemes.length)];
+    }
     
     return availableMemes[Math.floor(Math.random() * availableMemes.length)];
   }
@@ -347,18 +352,25 @@ export class MemStorage implements IStorage {
       r.memeId === memeId && r.isLike === true && r.userId !== userId
     );
 
+    console.log(`Looking for matches for user ${userId} on meme ${memeId}`);
+    console.log(`Found ${sameReactions.length} other users who liked this meme`);
+
     if (sameReactions.length === 0) return undefined;
 
     // Check if we already have a match with any of these users
     const existingMatches = await this.getUserMatches(userId);
     const matchedUserIds = existingMatches.flatMap(m => [m.user1Id, m.user2Id]);
 
+    console.log(`User already matched with: ${matchedUserIds.join(', ')}`);
+
     const potentialReaction = sameReactions.find(r => !matchedUserIds.includes(r.userId));
     
     if (potentialReaction) {
+      console.log(`Found potential match with user ${potentialReaction.userId}`);
       return this.getUserById(potentialReaction.userId);
     }
 
+    console.log('No new matches found');
     return undefined;
   }
 
