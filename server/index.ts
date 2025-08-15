@@ -1,9 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { createServer } from './vite';
 
-const app = createServer();
+const app = express();
 
 // Bind to 0.0.0.0 to make accessible from outside container
 const HOST = process.env.HOST || '0.0.0.0';
