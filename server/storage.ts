@@ -7,32 +7,32 @@ export interface IStorage {
   getUserById(id: string): Promise<User | undefined>;
   getUserByTelegramId(telegramId: string): Promise<User | undefined>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
-  
+
   // Memes
   createMeme(meme: InsertMeme): Promise<Meme>;
   getAllMemes(): Promise<Meme[]>;
   getMemeById(id: string): Promise<Meme | undefined>;
   getRandomMeme(excludeIds?: string[]): Promise<Meme | undefined>;
   updateMemeStats(id: string, isLike: boolean): Promise<void>;
-  
+
   // Reactions
   createReaction(reaction: InsertReaction): Promise<Reaction>;
   getUserReactions(userId: string): Promise<Reaction[]>;
   getUserReactionForMeme(userId: string, memeId: string): Promise<Reaction | undefined>;
-  
+
   // Matches
   createMatch(match: InsertMatch): Promise<Match>;
   getUserMatches(userId: string): Promise<Match[]>;
   getMatchById(id: string): Promise<Match | undefined>;
   updateMatchStatus(id: string, status: string): Promise<void>;
   findPotentialMatch(userId: string, memeId: string, isLike: boolean): Promise<User | undefined>;
-  
+
   // Chat Sessions
   createChatSession(matchId: string): Promise<ChatSession>;
   getChatSession(matchId: string): Promise<ChatSession | undefined>;
   endChatSession(id: string): Promise<void>;
   getActiveChatSessions(): Promise<ChatSession[]>;
-  
+
   // Messages
   createMessage(message: InsertMessage): Promise<Message>;
   getChatMessages(chatSessionId: string): Promise<Message[]>;
@@ -60,7 +60,7 @@ export class MemStorage implements IStorage {
         telegramId: null
       },
       {
-        name: "Максим", 
+        name: "Максим",
         age: 26,
         bio: "Мемы - это моя жизнь! Ищу партнера для смеха 😄",
         telegramId: null
@@ -82,7 +82,7 @@ export class MemStorage implements IStorage {
       });
     });
 
-    // Only 2 different images but many meme variations  
+    // Only 2 different images but many meme variations
     const memeTemplates = [
       {
         imageUrl: "https://images.unsplash.com/photo-1611605698323-b1e99cfd37ea?w=800&h=800&fit=crop",
@@ -115,7 +115,7 @@ export class MemStorage implements IStorage {
         ]
       },
       {
-        imageUrl: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=800&h=800&fit=crop", 
+        imageUrl: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=800&h=800&fit=crop",
         captions: [
           "Я объясняю свой код резиновой уточке",
           "Когда код работает, но ты не знаешь почему",
@@ -129,7 +129,7 @@ export class MemStorage implements IStorage {
           "Мой код vs код из интернета",
           "Когда работает с первого раза",
           "Объяснение архитектуры проекта",
-          "Код после code review", 
+          "Код после code review",
           "Попытки оптимизировать производительность",
           "Когда фикс создает новые баги",
           "Мой CSS код:",
@@ -170,7 +170,7 @@ export class MemStorage implements IStorage {
       // Each user reacts to 8-12 random memes
       const numReactions = 8 + Math.floor(Math.random() * 5);
       const shuffledMemes = [...memeIds].sort(() => 0.5 - Math.random()).slice(0, numReactions);
-      
+
       shuffledMemes.forEach(memeId => {
         const id = randomUUID();
         const isLike = Math.random() > 0.3; // 70% chance to like
@@ -206,7 +206,7 @@ export class MemStorage implements IStorage {
       this.matches.set(id, {
         id,
         user1Id: matchData.user1,
-        user2Id: matchData.user2, 
+        user2Id: matchData.user2,
         memeId: matchData.meme,
         status: "active",
         createdAt: new Date()
@@ -239,7 +239,7 @@ export class MemStorage implements IStorage {
   async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
     const user = this.users.get(id);
     if (!user) return undefined;
-    
+
     const updatedUser = { ...user, ...updates };
     this.users.set(id, updatedUser);
     return updatedUser;
@@ -270,14 +270,14 @@ export class MemStorage implements IStorage {
   async getRandomMeme(excludeIds: string[] = []): Promise<Meme | undefined> {
     const availableMemes = Array.from(this.memes.values())
       .filter(meme => !excludeIds.includes(meme.id));
-    
+
     if (availableMemes.length === 0) {
       // If no memes available, return a random meme from all
       const allMemes = Array.from(this.memes.values());
       if (allMemes.length === 0) return undefined;
       return allMemes[Math.floor(Math.random() * allMemes.length)];
     }
-    
+
     return availableMemes[Math.floor(Math.random() * availableMemes.length)];
   }
 
@@ -310,7 +310,7 @@ export class MemStorage implements IStorage {
   }
 
   async getUserReactionForMeme(userId: string, memeId: string): Promise<Reaction | undefined> {
-    return Array.from(this.reactions.values()).find(r => 
+    return Array.from(this.reactions.values()).find(r =>
       r.userId === userId && r.memeId === memeId
     );
   }
@@ -333,13 +333,13 @@ export class MemStorage implements IStorage {
   }
 
   async getUserMatches(userId: string): Promise<Match[]> {
-    return Array.from(this.matches.values()).filter(m => 
+    return Array.from(this.matches.values()).filter(m =>
       m.user1Id === userId || m.user2Id === userId
     );
   }
 
-  async getMatchById(id: string): Promise<Match | undefined> {
-    return this.matches.get(id);
+  async getMatchById(matchId: string): Promise<Match | undefined> {
+    return this.matches.get(matchId);
   }
 
   async updateMatchStatus(id: string, status: string): Promise<void> {
@@ -353,7 +353,7 @@ export class MemStorage implements IStorage {
     if (!isLike) return undefined;
 
     // Find other users who liked the same meme
-    const sameReactions = Array.from(this.reactions.values()).filter(r => 
+    const sameReactions = Array.from(this.reactions.values()).filter(r =>
       r.memeId === memeId && r.isLike === true && r.userId !== userId
     );
 
@@ -369,7 +369,7 @@ export class MemStorage implements IStorage {
     console.log(`User already matched with: ${matchedUserIds.join(', ')}`);
 
     const potentialReaction = sameReactions.find(r => !matchedUserIds.includes(r.userId));
-    
+
     if (potentialReaction) {
       console.log(`Found potential match with user ${potentialReaction.userId}`);
       return this.getUserById(potentialReaction.userId);
@@ -401,7 +401,7 @@ export class MemStorage implements IStorage {
     // Check if both accepted
     if (match.user1Accepted && match.user2Accepted) {
       match.status = 'accepted';
-      
+
       // Create chat session
       const chatSessionId = randomUUID();
       const chatSession = {

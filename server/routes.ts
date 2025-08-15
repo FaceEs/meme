@@ -98,6 +98,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(matches);
   });
 
+  app.get("/api/matches/:matchId", async (req, res) => {
+    const match = await storage.getMatchById(req.params.matchId);
+    if (!match) {
+      return res.status(404).json({ error: "Match not found" });
+    }
+    res.json(match);
+  });
+
   app.put("/api/matches/:matchId", async (req, res) => {
     const { status } = req.body;
     await storage.updateMatchStatus(req.params.matchId, status);
