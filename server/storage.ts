@@ -44,6 +44,7 @@ export interface IStorage {
 
   // Messages
   createMessage(message: { chatSessionId: string; senderId: string; content: string }): Promise<Message>;
+  getChatMessages(sessionId: string): Promise<Message[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -626,6 +627,12 @@ export class MemStorage implements IStorage {
     };
     this.messages.set(id, message);
     return message;
+  }
+
+  async getChatMessages(sessionId: string): Promise<Message[]> {
+    return Array.from(this.messages.values())
+      .filter(message => message.chatSessionId === sessionId)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }
 }
 

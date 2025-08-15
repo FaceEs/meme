@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MemeDate - Find Your Meme Match!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'poppins': ['Poppins', 'sans-serif'],
+                        'inter': ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#FF6B6B',
+                        secondary: '#4ECDC4', 
+                        accent: '#FFE66D',
+                        muted: '#95A5A6',
+                        dark: '#2C3E50'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #FF6B6B 0%, #4ECDC4 100%);
+        }
+        .meme-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .meme-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .reaction-btn {
+            transition: all 0.2s ease;
+        }
+        .reaction-btn:hover {
+            transform: scale(1.1);
+        }
+        .match-celebration {
+            animation: bounce 0.6s ease-in-out;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+        .chat-timer {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-inter">
+    
+    <!-- @COMPONENT: AppContainer -->
+    <div class="min-h-screen max-w-md mx-auto bg-white shadow-2xl">
+        
+        <!-- @COMPONENT: AppHeader -->
+        <header class="gradient-bg text-white p-4 rounded-b-3xl shadow-lg">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                        <i class="fas fa-laugh-beam text-white text-lg"></i>
+                    </div>
+                    <h1 class="text-2xl font-poppins font-bold">MemeDate</h1>
+                </div>
+                <div class="flex space-x-3">
+                    <button class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                        <i class="fas fa-user text-white"></i>
+                    </button>
+                    <button class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                        <i class="fas fa-cog text-white"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Stats Bar -->
+            <div class="mt-4 flex space-x-4">
+                <div class="bg-white/20 rounded-full px-3 py-1 text-sm">
+                    <i class="fas fa-fire text-accent mr-1"></i>
+                    <span data-bind="user.streak">12 streak</span>
+                </div>
+                <div class="bg-white/20 rounded-full px-3 py-1 text-sm">
+                    <i class="fas fa-heart text-pink-200 mr-1"></i>
+                    <span data-bind="user.matches">7 matches</span>
+                </div>
+                <div class="bg-white/20 rounded-full px-3 py-1 text-sm">
+                    <i class="fas fa-trophy text-accent mr-1"></i>
+                    <span data-bind="user.level">Level 3</span>
+                </div>
+            </div>
+        </header>
+        <!-- @END_COMPONENT: AppHeader -->
+
+        <!-- Main Content Area -->
+        <main id="mainContent" class="p-4 pb-20">
+            
+            <!-- @COMPONENT: MemeSwipeScreen -->
+            <div id="memeScreen" class="space-y-6">
+                <!-- Progress Indicator -->
+                <div class="flex items-center justify-center space-x-2 mb-4">
+                    <div class="w-8 h-2 bg-primary rounded-full"></div>
+                    <div class="w-8 h-2 bg-primary rounded-full"></div>
+                    <div class="w-8 h-2 bg-gray-300 rounded-full"></div>
+                    <div class="w-8 h-2 bg-gray-300 rounded-full"></div>
+                    <div class="w-8 h-2 bg-gray-300 rounded-full"></div>
+                </div>
+
+                <!-- Meme Card Stack -->
+                <div class="relative">
+                    <!-- Current Meme Card -->
+                    <div class="meme-card bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+                        <!-- A funny cat meme with text overlay about dating apps -->
+                        <img src="https://images.unsplash.com/photo-1574158622682-e40e69881006?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=500" 
+                             alt="Funny cat meme" 
+                             class="w-full h-80 object-cover" 
+                             data-mock-image="true" />
+                        
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                        <div class="absolute bottom-4 left-4 right-4 text-white">
+                            <h3 class="text-xl font-poppins font-bold mb-2" data-mock="true">
+                                When you finally find someone who gets your humor
+                            </h3>
+                            <div class="flex items-center space-x-2 text-sm opacity-90">
+                                <i class="fas fa-tags"></i>
+                                <span data-mock="true">#dating #cats #relatable</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Next Meme Preview (Behind) -->
+                    <div class="absolute inset-0 -z-10 transform rotate-2 scale-95 opacity-30">
+                        <div class="bg-white rounded-2xl shadow-lg overflow-hidden h-full">
+                            <!-- A meme about pizza preferences -->
+                            <img src="https://pixabay.com/get/gdb92da66f8d35463663546df09d8282dc7f2ed516362acdf07629aa613678c63ab8b1ecd347e07342f369e45da2417f98d03db8a8a0772b1e054b434b609e429_1280.jpg" 
+                                 alt="Pizza meme" 
+                                 class="w-full h-80 object-cover" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reaction Buttons -->
+                <div class="flex justify-center space-x-6 mt-8">
+                    <button class="reaction-btn w-16 h-16 bg-red-100 rounded-full flex items-center justify-center shadow-lg border-2 border-red-200 hover:bg-red-200" 
+                            data-event="click:handleReaction" 
+                            data-reaction="dislike">
+                        <i class="fas fa-times text-red-500 text-2xl"></i>
+                    </button>
+                    
+                    <button class="reaction-btn w-20 h-20 bg-accent rounded-full flex items-center justify-center shadow-lg border-2 border-yellow-300 hover:bg-yellow-200" 
+                            data-event="click:handleReaction" 
+                            data-reaction="super_like">
+                        <i class="fas fa-star text-yellow-600 text-2xl"></i>
+                    </button>
+                    
+                    <button class="reaction-btn w-16 h-16 bg-green-100 rounded-full flex items-center justify-center shadow-lg border-2 border-green-200 hover:bg-green-200" 
+                            data-event="click:handleReaction" 
+                            data-reaction="like">
+                        <i class="fas fa-heart text-green-500 text-2xl"></i>
+                    </button>
+                </div>
+
+                <!-- Emoji Reactions Bar -->
+                <div class="bg-white rounded-2xl p-4 shadow-lg border border-gray-100">
+                    <p class="text-sm text-gray-600 mb-3 font-medium">How does this meme make you feel?</p>
+                    <div class="flex justify-between">
+                        <button class="reaction-btn text-2xl p-2 rounded-full hover:bg-gray-100" data-reaction="😂">😂</button>
+                        <button class="reaction-btn text-2xl p-2 rounded-full hover:bg-gray-100" data-reaction="😍">😍</button>
+                        <button class="reaction-btn text-2xl p-2 rounded-full hover:bg-gray-100" data-reaction="🤔">🤔</button>
+                        <button class="reaction-btn text-2xl p-2 rounded-full hover:bg-gray-100" data-reaction="😱">😱</button>
+                        <button class="reaction-btn text-2xl p-2 rounded-full hover:bg-gray-100" data-reaction="🙄">🙄</button>
+                        <button class="reaction-btn text-2xl p-2 rounded-full hover:bg-gray-100" data-reaction="😴">😴</button>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: MemeSwipeScreen -->
+
+            <!-- @COMPONENT: MatchNotification (Hidden by default) -->
+            <div id="matchModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+                <div class="match-celebration bg-white rounded-3xl p-8 mx-4 max-w-sm w-full text-center shadow-2xl">
+                    <div class="text-6xl mb-4">🎉</div>
+                    <h2 class="text-2xl font-poppins font-bold text-primary mb-2">It's a Match!</h2>
+                    <p class="text-gray-600 mb-6">You both had similar reactions to that meme!</p>
+                    
+                    <div class="flex items-center justify-center space-x-4 mb-6">
+                        <!-- User Avatar -->
+                        <div class="w-16 h-16 rounded-full overflow-hidden border-4 border-primary">
+                            <!-- User profile picture -->
+                            <img src="https://pixabay.com/get/g010a323fd6cc57d9d0204d3a1a47a7db933769217b74e65e27c7266e172573e14b8dc22403d106378da22ead960604b5bea506357f944afffcd2458c21cf3981_1280.jpg" 
+                                 alt="Your avatar" 
+                                 class="w-full h-full object-cover" />
+                        </div>
+                        
+                        <div class="text-2xl text-primary">💕</div>
+                        
+                        <!-- Match Avatar -->
+                        <div class="w-16 h-16 rounded-full overflow-hidden border-4 border-secondary">
+                            <!-- Match profile picture -->
+                            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150" 
+                                 alt="Match avatar" 
+                                 class="w-full h-full object-cover" />
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <button class="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-red-500 transition-colors" 
+                                data-event="click:startChat">
+                            Start 10-Min Chat 💬
+                        </button>
+                        <button class="w-full text-gray-500 py-2 font-medium hover:text-gray-700" 
+                                data-event="click:continueSwipe">
+                            Keep Swiping
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: MatchNotification -->
+
+            <!-- @COMPONENT: ChatScreen (Hidden by default) -->
+            <div id="chatScreen" class="hidden">
+                <!-- Chat Header with Timer -->
+                <div class="bg-white rounded-2xl p-4 shadow-lg border border-gray-100 mb-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12 rounded-full overflow-hidden border-2 border-secondary">
+                                <!-- Match profile picture -->
+                                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=150&h=150" 
+                                     alt="Alex" 
+                                     class="w-full h-full object-cover" />
+                            </div>
+                            <div>
+                                <h3 class="font-poppins font-semibold" data-bind="match.name" data-mock="true">Alex</h3>
+                                <p class="text-sm text-green-500">Online now</p>
+                            </div>
+                        </div>
+                        <button class="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center" 
+                                data-event="click:endChat">
+                            <i class="fas fa-times text-gray-500"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Timer -->
+                    <div class="chat-timer bg-accent/20 rounded-full p-3 text-center">
+                        <div class="flex items-center justify-center space-x-2">
+                            <i class="fas fa-clock text-yellow-600"></i>
+                            <span class="font-poppins font-semibold text-yellow-700" data-bind="chat.timeLeft" data-mock="true">
+                                8:47 remaining
+                            </span>
+                        </div>
+                        <div class="w-full bg-yellow-200 rounded-full h-2 mt-2">
+                            <div class="bg-yellow-500 h-2 rounded-full" style="width: 87%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Messages -->
+                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 mb-4 h-80 overflow-y-auto">
+                    <div class="p-4 space-y-4">
+                        <!-- @MAP: messages.map(message => ( -->
+                        <!-- Match Message -->
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-full overflow-hidden">
+                                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100" 
+                                     alt="Alex" 
+                                     class="w-full h-full object-cover" />
+                            </div>
+                            <div class="bg-gray-100 rounded-2xl rounded-tl-none p-3 max-w-xs">
+                                <p class="text-sm" data-mock="true">Haha that cat meme was hilarious! 😂</p>
+                                <span class="text-xs text-gray-500 mt-1 block">2 min ago</span>
+                            </div>
+                        </div>
+
+                        <!-- User Message -->
+                        <div class="flex items-start space-x-3 justify-end">
+                            <div class="bg-primary text-white rounded-2xl rounded-tr-none p-3 max-w-xs">
+                                <p class="text-sm" data-mock="true">I know right! I have like 100 cat memes saved 🐱</p>
+                                <span class="text-xs text-pink-200 mt-1 block">1 min ago</span>
+                            </div>
+                            <div class="w-8 h-8 rounded-full overflow-hidden">
+                                <img src="https://pixabay.com/get/g8cd810c4cb5310bb39b40b1e100d8f4bf22eb7499a34d9e955b9654f634a1f55ec7fe14da3cdd7c7b72d550e659b648373b208d82bed020fe1d2cc06804736fb_1280.jpg" 
+                                     alt="You" 
+                                     class="w-full h-full object-cover" />
+                            </div>
+                        </div>
+
+                        <!-- Match Message -->
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-full overflow-hidden">
+                                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100" 
+                                     alt="Alex" 
+                                     class="w-full h-full object-cover" />
+                            </div>
+                            <div class="bg-gray-100 rounded-2xl rounded-tl-none p-3 max-w-xs">
+                                <p class="text-sm" data-mock="true">We should definitely share our meme collections sometime! What's your favorite type?</p>
+                                <span class="text-xs text-gray-500 mt-1 block">Just now</span>
+                            </div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+
+                <!-- Message Input -->
+                <div class="bg-white rounded-2xl p-3 shadow-lg border border-gray-100 mb-4">
+                    <div class="flex items-center space-x-3">
+                        <input type="text" 
+                               placeholder="Type your message..." 
+                               class="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                               data-mock="true" />
+                        <button class="w-10 h-10 bg-primary rounded-full flex items-center justify-center text-white">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Decision Buttons -->
+                <div class="bg-white rounded-2xl p-4 shadow-lg border border-gray-100">
+                    <p class="text-center text-sm text-gray-600 mb-4 font-medium">Time's almost up! What's your decision?</p>
+                    <div class="flex space-x-3">
+                        <button class="flex-1 bg-red-100 text-red-600 py-3 rounded-full font-medium hover:bg-red-200 transition-colors" 
+                                data-event="click:passDecision">
+                            Pass 👎
+                        </button>
+                        <button class="flex-1 bg-green-100 text-green-600 py-3 rounded-full font-medium hover:bg-green-200 transition-colors" 
+                                data-event="click:okDecision">
+                            Continue Dating! 💕
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: ChatScreen -->
+
+        </main>
+
+        <!-- @COMPONENT: BottomNavigation -->
+        <nav class="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white border-t border-gray-200 px-4 py-3">
+            <div class="flex items-center justify-around">
+                <button class="flex flex-col items-center space-y-1 text-primary" data-event="click:navigateHome">
+                    <i class="fas fa-fire text-xl"></i>
+                    <span class="text-xs font-medium">Discover</span>
+                </button>
+                <button class="flex flex-col items-center space-y-1 text-gray-400 hover:text-primary" data-event="click:navigateMatches">
+                    <i class="fas fa-heart text-xl"></i>
+                    <span class="text-xs font-medium">Matches</span>
+                    <div class="w-2 h-2 bg-primary rounded-full absolute -top-1 -right-1"></div>
+                </button>
+                <button class="flex flex-col items-center space-y-1 text-gray-400 hover:text-primary" data-event="click:navigateMessages">
+                    <i class="fas fa-comments text-xl"></i>
+                    <span class="text-xs font-medium">Chats</span>
+                </button>
+                <button class="flex flex-col items-center space-y-1 text-gray-400 hover:text-primary" data-event="click:navigateProfile">
+                    <i class="fas fa-user text-xl"></i>
+                    <span class="text-xs font-medium">Profile</span>
+                </button>
+            </div>
+        </nav>
+        <!-- @END_COMPONENT: BottomNavigation -->
+
+    </div>
+    <!-- @END_COMPONENT: AppContainer -->
+
+    <script>
+        (function() {
+            // TODO: Implement business logic, API calls, and state management
+            
+            // Mock data for demonstration
+            const mockData = {
+                currentUser: {
+                    name: "You",
+                    streak: 12,
+                    matches: 7,
+                    level: 3
+                },
+                currentMeme: {
+                    id: 1,
+                    imageUrl: "cat-meme.jpg",
+                    text: "When you finally find someone who gets your humor",
+                    tags: ["#dating", "#cats", "#relatable"]
+                },
+                chatTimer: 527, // seconds remaining
+                messages: [
+                    { user: "match", text: "Haha that cat meme was hilarious! 😂", timestamp: "2 min ago" },
+                    { user: "self", text: "I know right! I have like 100 cat memes saved 🐱", timestamp: "1 min ago" },
+                    { user: "match", text: "We should definitely share our meme collections sometime! What's your favorite type?", timestamp: "Just now" }
+                ]
+            };
+
+            // Screen navigation
+            function showScreen(screenId) {
+                const screens = ['memeScreen', 'chatScreen'];
+                screens.forEach(id => {
+                    const element = document.getElementById(id);
+                    if (element) {
+                        element.classList.toggle('hidden', id !== screenId);
+                    }
+                });
+            }
+
+            // Mock reaction handling
+            function handleReaction(reaction) {
+                console.log('User reacted with:', reaction);
+                
+                // Simulate match detection
+                if (Math.random() > 0.7) { // 30% chance of match
+                    showMatchModal();
+                } else {
+                    // Load next meme
+                    loadNextMeme();
+                }
+            }
+
+            function showMatchModal() {
+                const modal = document.getElementById('matchModal');
+                if (modal) {
+                    modal.classList.remove('hidden');
+                }
+            }
+
+            function hideMatchModal() {
+                const modal = document.getElementById('matchModal');
+                if (modal) {
+                    modal.classList.add('hidden');
+                }
+            }
+
+            function startChat() {
+                hideMatchModal();
+                showScreen('chatScreen');
+                startChatTimer();
+            }
+
+            function startChatTimer() {
+                let timeLeft = mockData.chatTimer;
+                const timerElement = document.querySelector('[data-bind="chat.timeLeft"]');
+                const progressBar = document.querySelector('.bg-yellow-500');
+                
+                const timer = setInterval(() => {
+                    timeLeft--;
+                    const minutes = Math.floor(timeLeft / 60);
+                    const seconds = timeLeft % 60;
+                    
+                    if (timerElement) {
+                        timerElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')} remaining`;
+                    }
+                    
+                    if (progressBar) {
+                        const percentage = (timeLeft / mockData.chatTimer) * 100;
+                        progressBar.style.width = `${percentage}%`;
+                    }
+                    
+                    if (timeLeft <= 0) {
+                        clearInterval(timer);
+                        // Auto-show decision prompt
+                    }
+                }, 1000);
+            }
+
+            function loadNextMeme() {
+                // Simulate loading next meme
+                console.log('Loading next meme...');
+            }
+
+            // Event listeners
+            document.addEventListener('click', function(e) {
+                const target = e.target.closest('[data-event]');
+                if (!target) return;
+
+                const [event, handler] = target.dataset.event.split(':');
+                
+                if (event === 'click') {
+                    switch(handler) {
+                        case 'handleReaction':
+                            const reaction = target.dataset.reaction || 'like';
+                            handleReaction(reaction);
+                            break;
+                        case 'startChat':
+                            startChat();
+                            break;
+                        case 'continueSwipe':
+                            hideMatchModal();
+                            loadNextMeme();
+                            break;
+                        case 'endChat':
+                            showScreen('memeScreen');
+                            break;
+                        case 'passDecision':
+                            console.log('User passed on match');
+                            showScreen('memeScreen');
+                            break;
+                        case 'okDecision':
+                            console.log('User wants to continue dating');
+                            showScreen('memeScreen');
+                            break;
+                        default:
+                            console.log('Handler not implemented:', handler);
+                    }
+                }
+            });
+
+            // Handle emoji reactions
+            document.addEventListener('click', function(e) {
+                if (e.target.dataset.reaction && e.target.dataset.reaction.match(/[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]|[\u{1F1E0}-\u{1F1FF}]/u)) {
+                    handleReaction(e.target.dataset.reaction);
+                }
+            });
+
+            // Initialize app
+            showScreen('memeScreen');
+        })();
+    </script>
+</body>
+</html>

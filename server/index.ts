@@ -68,7 +68,6 @@ app.use((req, res, next) => {
   server.listen({
     port,
     host: HOST,
-    reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
   });
