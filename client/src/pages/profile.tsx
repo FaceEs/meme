@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { BottomNav } from "@/components/bottom-nav";
@@ -76,7 +76,7 @@ export default function Profile({ currentUser, setCurrentUser }: ProfileProps) {
 
   // Update user mutation
   const updateUserMutation = useMutation({
-    mutationFn: async (userData: { name: string; age: number; bio: string }) => {
+    mutationFn: async (userData: any) => {
       const response = await fetch(`/api/users/${currentUser!.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
